@@ -1,0 +1,29 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+namespace TerminalApp
+{
+    [default_interface] runtimeclass FolderSidebarItem : Windows.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        FolderSidebarItem(String displayName, String fullPath);
+        String DisplayName { get; };
+        String FullPath { get; };
+        Boolean IsActive;
+    }
+
+    [default_interface] runtimeclass FolderSidebarControl : Windows.UI.Xaml.Controls.UserControl,
+                                                            Windows.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        FolderSidebarControl();
+
+        Boolean IsSidebarOpen;
+        Double SidebarWidth;
+        String ActiveFolderPath;
+        Windows.Foundation.Collections.IObservableVector<FolderSidebarItem> Folders { get; };
+
+        event Windows.Foundation.TypedEventHandler<FolderSidebarControl, Object> ToggleRequested;
+        event Windows.Foundation.TypedEventHandler<FolderSidebarControl, String> FolderActivated;
+        event Windows.Foundation.TypedEventHandler<FolderSidebarControl, String> FolderDeleteRequested;
+        event Windows.Foundation.TypedEventHandler<FolderSidebarControl, Double> WidthChangeCompleted;
+    }
+}

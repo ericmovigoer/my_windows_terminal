@@ -29,6 +29,8 @@ namespace SettingsModelUnitTests
         TEST_METHOD(RenameWorkspaceNoOpForMissingEntry);
         TEST_METHOD(TakeWorkspaceRemovesAndReturns);
         TEST_METHOD(TakeWorkspaceReturnsNullWhenMissing);
+        TEST_METHOD(SidebarStateDefaults);
+        TEST_METHOD(SidebarStateRoundTrip);
 
     private:
         static std::filesystem::path _tempRoot()
@@ -134,5 +136,40 @@ namespace SettingsModelUnitTests
     {
         auto state = _make();
         VERIFY_IS_NULL(state->TakeWorkspace(L"missing"));
+    }
+
+    void ApplicationStateTests::SidebarStateDefaults()
+    {
+        auto state = _make();
+        VERIFY_IS_FALSE(state->SidebarOpen());
+        VERIFY_ARE_EQUAL(220.0, state->SidebarWidth());
+        const auto folders = state->SidebarFolders();
+        VERIFY_IS_TRUE(!folders || folders.Size() == 0);
+    }
+
+    void ApplicationStateTests::SidebarStateRoundTrip()
+    {
+        const auto root = _tempRoot();
+        {
+            auto state = winrt::make_self<implementation::ApplicationState>(root);
+            state->SidebarOpen(true);
+            state->SidebarWidth(280.0);
+
+            auto folders = winrt::single_threaded_vector<winrt::hstring>();
+            folders.Append(L"C:\\Users\\tc\\dev");
+            folders.Append(L"D:\\Workspace");
+            state->SidebarFolders(folders);
+            state->Flush();
+        }
+
+        auto reloaded = winrt::make_self<implementation::ApplicationState>(root);
+        VERIFY_IS_TRUE(reloaded->SidebarOpen());
+        VERIFY_ARE_EQUAL(280.0, reloaded->SidebarWidth());
+
+        const auto folders = reloaded->SidebarFolders();
+        VERIFY_IS_NOT_NULL(folders);
+        VERIFY_ARE_EQUAL(2u, folders.Size());
+        VERIFY_ARE_EQUAL(winrt::hstring{ L"C:\\Users\\tc\\dev" }, folders.GetAt(0));
+        VERIFY_ARE_EQUAL(winrt::hstring{ L"D:\\Workspace" }, folders.GetAt(1));
     }
 }

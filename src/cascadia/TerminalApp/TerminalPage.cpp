@@ -347,21 +347,6 @@ namespace winrt::TerminalApp::implementation
 
         auto tabRowImpl = winrt::get_self<implementation::TabRowControl>(_tabRow);
         _newTabButton = tabRowImpl->NewTabButton();
-        _workspaceFlyout = tabRowImpl->WorkspaceFlyout();
-        _workspaceDropdown = tabRowImpl->WorkspaceDropdown();
-
-        // Set the initial workspace name from the window name.
-        // Use raw WindowName() so unnamed windows show no text.
-        _tabRow.WorkspaceName(_WindowProperties.WindowName());
-
-        // Rebuild the workspace flyout each time it opens so it always
-        // reflects the latest set of persisted workspaces.
-        _workspaceFlyout.Opening([weakThis{ get_weak() }](auto&&, auto&&) {
-            if (auto page{ weakThis.get() })
-            {
-                page->_PopulateWorkspaceFlyout();
-            }
-        });
 
         if (_currentWindowSettings().ShowTabsInTitlebar())
         {
@@ -471,11 +456,7 @@ namespace winrt::TerminalApp::implementation
 
         _tabRow.ShowElevationShield(IsRunningElevated() && _currentWindowSettings().ShowAdminShield());
 
-        // Apply the ShowWorkspacesButton theme setting.
-        if (const auto theme = _settings.GlobalSettings().CurrentTheme(_currentWindowSettings()))
-        {
-            _tabRow.ShowWorkspacesButton(theme.Window() ? theme.Window().ShowWorkspacesButton() : true);
-        }
+        _initializeSidebar();
 
         _adjustProcessPriorityThrottled = std::make_shared<ThrottledFunc<>>(
             DispatcherQueue::GetForCurrentThread(),
@@ -2123,6 +2104,7 @@ namespace winrt::TerminalApp::implementation
                 if (propertyName == L"Title")
                 {
                     page->_UpdateTitle(*tab);
+                    page->_recordTabWorkingDirectory(*tab, *tab == page->_GetFocusedTab());
                 }
                 else if (propertyName == L"Content")
                 {
@@ -2805,6 +2787,7 @@ namespace winrt::TerminalApp::implementation
 
             auto profile = tab->GetFocusedProfile();
             _UpdateBackground(profile);
+            _recordTabWorkingDirectory(*tab, *tab == _GetFocusedTab());
         }
 
         _adjustProcessPriorityThrottled->Run();
@@ -4181,12 +4164,6 @@ namespace winrt::TerminalApp::implementation
         const auto canDragDrop = _tabDragDropEnabled();
         _tabView.CanReorderTabs(canDragDrop);
         _tabView.CanDragTabs(canDragDrop);
-
-        // Apply the ShowWorkspacesButton theme setting.
-        if (const auto theme = _settings.GlobalSettings().CurrentTheme(_currentWindowSettings()))
-        {
-            _tabRow.ShowWorkspacesButton(theme.Window() ? theme.Window().ShowWorkspacesButton() : true);
-        }
 
         Media::SolidColorBrush transparent{ Windows::UI::Colors::Transparent() };
         _tabView.Background(transparent);
@@ -5748,213 +5725,6 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
-    // Rebuild the workspace flyout contents. Called every time the flyout opens
-    // so it reflects the current set of persisted workspaces.
-    void TerminalPage::_PopulateWorkspaceFlyout()
-    {
-        if (!_workspaceFlyout)
-        {
-            return;
-        }
-
-        _workspaceFlyout.Items().Clear();
-
-        // --- "Name / Rename this window" ---
-        {
-            MenuFlyoutItem item{};
-            item.Text(_WindowProperties.WindowName().empty() ? RS_(L"NameThisWindowMenuItem") : RS_(L"RenameThisWindowMenuItem"));
-
-            auto iconElement = UI::IconPathConverter::IconWUX(L"\uE8AC"); // Rename glyph
-            Automation::AutomationProperties::SetAccessibilityView(iconElement, Automation::Peers::AccessibilityView::Raw);
-            item.Icon(iconElement);
-
-            item.Click([weakThis{ get_weak() }](auto&&, auto&&) {
-                if (auto page{ weakThis.get() })
-                {
-                    page->_actionDispatch->DoAction(ActionAndArgs{ ShortcutAction::OpenWindowRenamer, nullptr });
-                }
-            });
-            _workspaceFlyout.Items().Append(item);
-        }
-
-        // --- Gather open window info first so we can filter workspaces ---
-        const auto windowListReq{ winrt::make<WindowListRequest>() };
-        RequestWindowList.raise(*this, windowListReq);
-        const auto windowEntries = windowListReq.Entries();
-
-        std::set<winrt::hstring> openWindowNames;
-        if (windowEntries)
-        {
-            for (const auto& entry : windowEntries)
-            {
-                const auto& name = entry.Name();
-                if (!name.empty())
-                {
-                    openWindowNames.emplace(name);
-                }
-            }
-        }
-
-        // --- Saved workspaces section (only those not currently open) ---
-        // Collect workspace names that aren't currently open so we can show
-        // them both as top-level "open" items and inside the delete sub-menu.
-        const auto workspaces = ApplicationState::SharedInstance().AllPersistedWorkspaces();
-        if (workspaces && workspaces.Size() > 0)
-        {
-            bool addedSeparator = false;
-
-            for (const auto& pair : workspaces)
-            {
-                const auto name = pair.Key();
-
-                // Skip workspaces that correspond to a currently-open window.
-                if (openWindowNames.contains(name))
-                {
-                    continue;
-                }
-
-                if (!addedSeparator)
-                {
-                    _workspaceFlyout.Items().Append(MenuFlyoutSeparator{});
-                    addedSeparator = true;
-                }
-
-                MenuFlyoutItem item{};
-                item.Text(name);
-
-                auto iconElement = UI::IconPathConverter::IconWUX(L"\uE8F1"); // SwitchApps glyph
-                Automation::AutomationProperties::SetAccessibilityView(iconElement, Automation::Peers::AccessibilityView::Raw);
-                item.Icon(iconElement);
-
-                item.Click([weakThis{ get_weak() }, name](auto&&, auto&&) {
-                    if (auto page{ weakThis.get() })
-                    {
-                        page->_OpenWorkspaceWindow(name);
-                    }
-                });
-
-                // Right-click to delete: attach a context flyout with a
-                // "Delete workspace?" item that opens a confirmation dialog.
-                {
-                    WUX::Controls::MenuFlyout deleteFlyout{};
-                    deleteFlyout.Placement(WUX::Controls::Primitives::FlyoutPlacementMode::BottomEdgeAlignedRight);
-
-                    WUX::Controls::MenuFlyoutItem deleteItem{};
-                    deleteItem.Text(RS_(L"DeleteWorkspaceMenuItem"));
-
-                    auto trashIcon = UI::IconPathConverter::IconWUX(L"\xE74D"); // Delete  glyph
-
-                    deleteItem.Click([weakThis{ get_weak() }, name](auto&&, auto&&) -> safe_void_coroutine {
-                        auto page{ weakThis.get() };
-                        if (!page)
-                        {
-                            co_return;
-                        }
-
-                        // Build and show a confirmation ContentDialog.
-                        ContentDialog dialog{};
-                        dialog.Title(winrt::box_value(winrt::hstring{ RS_fmt(L"ConfirmDeleteWorkspaceTitle", name) }));
-                        dialog.Content(winrt::box_value(winrt::hstring{ RS_fmt(L"ConfirmDeleteWorkspaceBody", name) }));
-                        dialog.PrimaryButtonText(RS_(L"ConfirmDeleteWorkspaceDelete"));
-                        dialog.CloseButtonText(RS_(L"ConfirmDeleteWorkspaceCancel"));
-                        dialog.DefaultButton(ContentDialogButton::Close);
-
-                        if (auto presenter{ page->_dialogPresenter.get() })
-                        {
-                            const auto result = co_await presenter.ShowDialog(dialog);
-                            // Re-check after co_await
-                            page = weakThis.get();
-                            if (!page)
-                            {
-                                co_return;
-                            }
-                            if (result == ContentDialogResult::Primary)
-                            {
-                                ApplicationState::SharedInstance().RemoveWorkspace(name);
-                                page->_PopulateWorkspaceFlyout();
-                            }
-                        }
-                    });
-
-                    deleteFlyout.Items().Append(deleteItem);
-                    WUX::Controls::Primitives::FlyoutBase::SetAttachedFlyout(item, deleteFlyout);
-                    item.ContextRequested([item](auto&&, auto&&) {
-                        WUX::Controls::Primitives::FlyoutBase::ShowAttachedFlyout(item);
-                    });
-                }
-
-                _workspaceFlyout.Items().Append(item);
-            }
-        }
-
-        // --- Open windows section ---
-        if (windowEntries && windowEntries.Size() > 0)
-        {
-            _workspaceFlyout.Items().Append(MenuFlyoutSeparator{});
-
-            const auto thisWindowId = _WindowProperties.WindowId();
-
-            for (const auto& entry : windowEntries)
-            {
-                const auto id = entry.Id();
-                const auto& name = entry.Name();
-
-                winrt::hstring displayText;
-                if (name.empty())
-                {
-                    displayText = winrt::hstring{ RS_fmt(L"WindowListUnnamedEntry", id) };
-                }
-                else
-                {
-                    displayText = winrt::hstring{ fmt::format(FMT_COMPILE(L"#{}: {}"), id, name) };
-                }
-
-                MenuFlyoutItem item{};
-                item.Text(displayText);
-
-                if (id == thisWindowId)
-                {
-                    auto iconElement = UI::IconPathConverter::IconWUX(L"\uE73E"); // CheckMark glyph
-                    Automation::AutomationProperties::SetAccessibilityView(iconElement, Automation::Peers::AccessibilityView::Raw);
-                    item.Icon(iconElement);
-                    item.IsEnabled(false);
-                }
-                else
-                {
-                    auto iconElement = UI::IconPathConverter::IconWUX(L"\uE737"); // ChromeRestore glyph
-                    Automation::AutomationProperties::SetAccessibilityView(iconElement, Automation::Peers::AccessibilityView::Raw);
-                    item.Icon(iconElement);
-
-                    item.Click([weakThis{ get_weak() }, id](auto&&, auto&&) {
-                        if (auto page{ weakThis.get() })
-                        {
-                            page->SummonWindowByIdRequested.raise(*page, winrt::make<SummonWindowByIdRequestedArgs>(id));
-                        }
-                    });
-                }
-
-                _workspaceFlyout.Items().Append(item);
-            }
-        }
-
-        _workspaceFlyout.Items().Append(MenuFlyoutSeparator{});
-
-        MenuFlyoutItem newWindowItem{};
-        newWindowItem.Text(RS_(L"NewWindowMenuItem"));
-
-        auto newWindowIcon = UI::IconPathConverter::IconWUX(L"\uE78B");
-        Automation::AutomationProperties::SetAccessibilityView(newWindowIcon, Automation::Peers::AccessibilityView::Raw);
-        newWindowItem.Icon(newWindowIcon);
-
-        newWindowItem.Click([weakThis{ get_weak() }](auto&&, auto&&) {
-            if (auto page{ weakThis.get() })
-            {
-                page->_actionDispatch->DoAction(ActionAndArgs{ ShortcutAction::NewWindow, nullptr });
-            }
-        });
-        _workspaceFlyout.Items().Append(newWindowItem);
-    }
-
     // Handler for our WindowProperties's PropertyChanged event. We'll use this
     // to pop the "Identify Window" toast when the user renames our window.
     void TerminalPage::_windowPropertyChanged(const IInspectable& /*sender*/, const WUX::Data::PropertyChangedEventArgs& args)
@@ -5963,10 +5733,6 @@ namespace winrt::TerminalApp::implementation
         {
             return;
         }
-
-        // Keep the workspace dropdown label in sync with the window name.
-        // Use raw WindowName() so clearing the name hides the text.
-        _tabRow.WorkspaceName(_WindowProperties.WindowName());
 
         // DON'T display the confirmation if this is the name we were
         // given on startup!
@@ -6211,5 +5977,295 @@ namespace winrt::TerminalApp::implementation
         profileMenuItemFlyout.Items().Append(runAsAdminItem);
 
         return profileMenuItemFlyout;
+    }
+
+    Windows::UI::Xaml::UIElement TerminalPage::GetSidebar() noexcept
+    {
+        return _sidebarControl ? _sidebarControl.as<WUX::UIElement>() : nullptr;
+    }
+
+    std::wstring TerminalPage::_normalizeFolderPath(std::wstring_view rawPath, const bool validateExists)
+    {
+        if (rawPath.empty())
+        {
+            return {};
+        }
+
+        const auto fsPath = std::filesystem::path{ rawPath }.lexically_normal();
+        auto normalized = fsPath.native();
+        if (normalized.empty())
+        {
+            return {};
+        }
+
+        const auto rootLen = fsPath.root_path().native().size();
+        while (normalized.size() > rootLen && (normalized.back() == L'\\' || normalized.back() == L'/'))
+        {
+            normalized.pop_back();
+        }
+
+        if (normalized.size() == 2 && normalized[1] == L':')
+        {
+            normalized.push_back(L'\\');
+        }
+
+        if (validateExists && !Utils::IsValidDirectory(normalized.c_str()))
+        {
+            return {};
+        }
+
+        return normalized;
+    }
+
+    winrt::hstring TerminalPage::_extractFolderDisplayName(std::wstring_view normalizedPath)
+    {
+        const auto path = std::filesystem::path{ normalizedPath }.lexically_normal();
+        const auto folder = path.has_filename() ? path.filename() : path.parent_path().filename();
+        return winrt::hstring{ folder.empty() ? path.native() : folder.native() };
+    }
+
+    bool TerminalPage::_folderPathsEqual(std::wstring_view a, std::wstring_view b) noexcept
+    {
+        if (a.empty() && b.empty())
+        {
+            return true;
+        }
+        if (a.empty() || b.empty())
+        {
+            return false;
+        }
+        return CompareStringOrdinal(a.data(), gsl::narrow_cast<int>(a.size()), b.data(), gsl::narrow_cast<int>(b.size()), TRUE) == CSTR_EQUAL;
+    }
+
+    void TerminalPage::_initializeSidebar()
+    {
+        _sidebarControl = winrt::make_self<implementation::FolderSidebarControl>();
+        _loadSidebarState();
+
+        _tabRow.SidebarToggleRequested([weakThis{ get_weak() }](auto&&, auto&&) {
+            if (const auto page{ weakThis.get() })
+            {
+                page->_toggleSidebar();
+            }
+        });
+        _sidebarControl->ToggleRequested([weakThis{ get_weak() }](auto&&, auto&&) {
+            if (const auto page{ weakThis.get() })
+            {
+                page->_toggleSidebar();
+            }
+        });
+        _sidebarControl->FolderActivated([weakThis{ get_weak() }](auto&&, const winrt::hstring& fullPath) {
+            if (const auto page{ weakThis.get() })
+            {
+                page->_handleSidebarFolderActivated(fullPath);
+            }
+        });
+        _sidebarControl->FolderDeleteRequested([weakThis{ get_weak() }](auto&&, const winrt::hstring& fullPath) {
+            if (const auto page{ weakThis.get() })
+            {
+                page->_handleSidebarFolderDeleteRequested(fullPath);
+            }
+        });
+        _sidebarControl->WidthChangeCompleted([weakThis{ get_weak() }](auto&&, double newWidth) {
+            if (const auto page{ weakThis.get() })
+            {
+                page->_handleSidebarWidthChangeCompleted(newWidth);
+            }
+        });
+    }
+
+    void TerminalPage::_loadSidebarState()
+    {
+        if (!_sidebarControl)
+        {
+            return;
+        }
+
+        const auto state = ApplicationState::SharedInstance();
+        const bool isOpen = state.SidebarOpen();
+        const double width = std::clamp(
+            state.SidebarWidth(),
+            implementation::FolderSidebarControl::MinSidebarWidth,
+            implementation::FolderSidebarControl::MaxSidebarWidth);
+
+        const auto folders = _sidebarControl->Folders();
+        folders.Clear();
+
+        if (const auto savedFolders = state.SidebarFolders())
+        {
+            for (const auto& rawPath : savedFolders)
+            {
+                const auto normalized = _normalizeFolderPath(rawPath, false);
+                if (normalized.empty())
+                {
+                    continue;
+                }
+
+                bool exists = false;
+                for (const auto& existing : folders)
+                {
+                    if (_folderPathsEqual(existing.FullPath(), normalized))
+                    {
+                        exists = true;
+                        break;
+                    }
+                }
+                if (!exists)
+                {
+                    folders.Append(winrt::TerminalApp::FolderSidebarItem{
+                        _extractFolderDisplayName(normalized),
+                        winrt::hstring{ normalized } });
+                }
+            }
+        }
+
+        _sidebarControl->SidebarWidth(width);
+        _sidebarControl->IsSidebarOpen(isOpen);
+        _tabRow.ShowSidebarToggleButton(!isOpen);
+    }
+
+    void TerminalPage::_persistSidebarFolders()
+    {
+        if (!_sidebarControl)
+        {
+            return;
+        }
+
+        auto persisted = winrt::single_threaded_vector<winrt::hstring>();
+        for (const auto& item : _sidebarControl->Folders())
+        {
+            persisted.Append(item.FullPath());
+        }
+        ApplicationState::SharedInstance().SidebarFolders(persisted);
+    }
+
+    void TerminalPage::_toggleSidebar()
+    {
+        if (!_sidebarControl)
+        {
+            return;
+        }
+
+        const bool newOpen = !_sidebarControl->IsSidebarOpen();
+        _sidebarControl->IsSidebarOpen(newOpen);
+        _tabRow.ShowSidebarToggleButton(!newOpen);
+        ApplicationState::SharedInstance().SidebarOpen(newOpen);
+
+        if (!newOpen)
+        {
+            if (const auto tab = _GetFocusedTab())
+            {
+                tab.Focus(FocusState::Programmatic);
+            }
+        }
+    }
+
+    void TerminalPage::_recordTabWorkingDirectory(const Tab& tab, const bool isFocusedTab)
+    {
+        if (!_sidebarControl)
+        {
+            return;
+        }
+
+        std::wstring normalized;
+        if (const auto control = tab.GetActiveTerminalControl())
+        {
+            normalized = _normalizeFolderPath(control.WorkingDirectory(), true);
+        }
+
+        if (!normalized.empty())
+        {
+            const auto folders = _sidebarControl->Folders();
+            bool exists = false;
+            for (const auto& item : folders)
+            {
+                if (_folderPathsEqual(item.FullPath(), normalized))
+                {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists)
+            {
+                folders.Append(winrt::TerminalApp::FolderSidebarItem{
+                    _extractFolderDisplayName(normalized),
+                    winrt::hstring{ normalized } });
+                _persistSidebarFolders();
+            }
+        }
+
+        if (isFocusedTab)
+        {
+            _sidebarControl->ActiveFolderPath(winrt::hstring{ normalized });
+        }
+    }
+
+    void TerminalPage::_syncSidebarActiveFolder()
+    {
+        if (const auto focusedTab = _GetFocusedTabImpl())
+        {
+            _recordTabWorkingDirectory(*focusedTab, true);
+        }
+        else if (_sidebarControl)
+        {
+            _sidebarControl->ActiveFolderPath(L"");
+        }
+    }
+
+    void TerminalPage::_handleSidebarFolderActivated(const winrt::hstring& fullPath)
+    {
+        if (fullPath.empty() || !Utils::IsValidDirectory(fullPath.c_str()))
+        {
+            return;
+        }
+
+        NewTerminalArgs args{};
+        args.StartingDirectory(fullPath);
+        LOG_IF_FAILED(_OpenNewTab(args));
+    }
+
+    void TerminalPage::_handleSidebarFolderDeleteRequested(const winrt::hstring& fullPath)
+    {
+        if (!_sidebarControl || fullPath.empty())
+        {
+            return;
+        }
+
+        if (const auto focusedTab = _GetFocusedTabImpl())
+        {
+            if (const auto control = focusedTab->GetActiveTerminalControl())
+            {
+                const auto activePath = _normalizeFolderPath(control.WorkingDirectory(), true);
+                if (!activePath.empty() && _folderPathsEqual(activePath, fullPath))
+                {
+                    return;
+                }
+            }
+        }
+
+        if (!_sidebarControl->ActiveFolderPath().empty() && _folderPathsEqual(_sidebarControl->ActiveFolderPath(), fullPath))
+        {
+            return;
+        }
+
+        const auto folders = _sidebarControl->Folders();
+        for (uint32_t i = 0; i < folders.Size(); ++i)
+        {
+            if (_folderPathsEqual(folders.GetAt(i).FullPath(), fullPath))
+            {
+                folders.RemoveAt(i);
+                _persistSidebarFolders();
+                break;
+            }
+        }
+    }
+
+    void TerminalPage::_handleSidebarWidthChangeCompleted(const double newWidth)
+    {
+        const auto clamped = std::clamp(
+            newWidth,
+            implementation::FolderSidebarControl::MinSidebarWidth,
+            implementation::FolderSidebarControl::MaxSidebarWidth);
+        ApplicationState::SharedInstance().SidebarWidth(clamped);
     }
 }

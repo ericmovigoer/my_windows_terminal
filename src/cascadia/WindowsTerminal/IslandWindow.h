@@ -35,6 +35,7 @@ public:
     void OnMinimize();
     void OnRestore();
     virtual void OnAppInitialized();
+    virtual void SetSidebarContent(winrt::Windows::UI::Xaml::UIElement sidebar);
     virtual void SetContent(winrt::Windows::UI::Xaml::UIElement content);
     virtual void OnApplicationThemeChanged(const winrt::Windows::UI::Xaml::ElementTheme& requestedTheme);
     virtual til::rect GetNonClientFrame(const UINT dpi) const noexcept;
@@ -97,7 +98,11 @@ protected:
 
     winrt::Windows::UI::Xaml::Hosting::DesktopWindowXamlSource _source; // nulled in ctor
     winrt::Windows::UI::Xaml::Controls::Grid _rootGrid; // nulled in ctor
+    winrt::Windows::UI::Xaml::UIElement _sidebar{ nullptr };
+    winrt::Windows::UI::Xaml::UIElement _content{ nullptr };
     wil::com_ptr<ITaskbarList3> _taskbar;
+
+    LONG _GetSidebarPhysicalWidth() const noexcept;
 
     std::function<void(const HWND, const til::rect&)> _pfnCreateCallback;
     std::function<float(bool, float)> _pfnSnapDimensionCallback;

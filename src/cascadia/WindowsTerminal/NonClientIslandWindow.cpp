@@ -37,6 +37,7 @@ void NonClientIslandWindow::Close()
 {
     // Avoid further callbacks into XAML/WinUI-land after we've Close()d the DesktopWindowXamlSource
     // inside `IslandWindow::Close()`. XAML thanks us for doing that by not crashing. Thank you XAML.
+    _callbacks = {};
     SetWindowLongPtr(_dragBarWindow.get(), GWLP_USERDATA, 0);
     IslandWindow::Close();
 }
@@ -376,6 +377,7 @@ void NonClientIslandWindow::Initialize()
     _rootGrid.Children().Append(_titlebar);
 
     Controls::Grid::SetRow(_titlebar, 0);
+    Controls::Grid::SetColumn(_titlebar, 1);
 
     // GH#3440 - When the titlebar is loaded (officially added to our UI tree),
     // then make sure to update its visual state to reflect if we're in the
@@ -389,6 +391,35 @@ void NonClientIslandWindow::Initialize()
     _ResizeDragBarWindow();
 }
 
+void NonClientIslandWindow::SetSidebarContent(winrt::Windows::UI::Xaml::UIElement sidebar)
+{
+    _callbacks.sidebarSizeChanged.revoke();
+
+    if (_sidebar)
+    {
+        uint32_t index = 0;
+        if (_rootGrid.Children().IndexOf(_sidebar, index))
+        {
+            _rootGrid.Children().RemoveAt(index);
+        }
+    }
+
+    _sidebar = std::move(sidebar);
+    if (_sidebar)
+    {
+        _rootGrid.Children().Append(_sidebar);
+        if (const auto fwe = _sidebar.try_as<winrt::Windows::UI::Xaml::FrameworkElement>())
+        {
+            Controls::Grid::SetRow(fwe, 0);
+            Controls::Grid::SetColumn(fwe, 0);
+            Controls::Grid::SetRowSpan(fwe, 2);
+            _callbacks.sidebarSizeChanged = fwe.SizeChanged(winrt::auto_revoke, { this, &NonClientIslandWindow::_OnDragBarSizeChanged });
+        }
+    }
+
+    _ResizeDragBarWindow();
+}
+
 // Method Description:
 // - Set the content of the "client area" of our window to the given content.
 // Arguments:
@@ -397,15 +428,29 @@ void NonClientIslandWindow::Initialize()
 // - <none>
 void NonClientIslandWindow::SetContent(winrt::Windows::UI::Xaml::UIElement content)
 {
-    _rootGrid.Children().Append(content);
-
-    // SetRow only works on FrameworkElement's, so cast it to a FWE before
-    // calling. We know that our content is a Grid, so we don't need to worry
-    // about this.
-    const auto fwe = content.try_as<winrt::Windows::UI::Xaml::FrameworkElement>();
-    if (fwe)
+    if (_content)
     {
-        Controls::Grid::SetRow(fwe, 1);
+        uint32_t index = 0;
+        if (_rootGrid.Children().IndexOf(_content, index))
+        {
+            _rootGrid.Children().RemoveAt(index);
+        }
+    }
+
+    _content = std::move(content);
+    if (_content)
+    {
+        _rootGrid.Children().Append(_content);
+
+        // SetRow only works on FrameworkElement's, so cast it to a FWE before
+        // calling. We know that our content is a Grid, so we don't need to worry
+        // about this.
+        const auto fwe = _content.try_as<winrt::Windows::UI::Xaml::FrameworkElement>();
+        if (fwe)
+        {
+            Controls::Grid::SetRow(fwe, 1);
+            Controls::Grid::SetColumn(fwe, 1);
+        }
     }
 }
 
@@ -870,7 +915,7 @@ til::size NonClientIslandWindow::GetTotalNonClientExclusiveSize(UINT dpi) const 
     const auto titleBarHeight = _titlebar ? static_cast<LONG>(_titlebar.ActualHeight()) * scale : 0;
 
     return {
-        islandFrame.right - islandFrame.left,
+        islandFrame.right - islandFrame.left + _GetSidebarPhysicalWidth(),
         islandFrame.bottom - islandFrame.top + static_cast<til::CoordType>(titleBarHeight)
     };
 }

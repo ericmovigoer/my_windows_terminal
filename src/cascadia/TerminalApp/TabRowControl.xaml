@@ -37,6 +37,22 @@
 
         <mux:TabView.TabStripHeader>
             <StackPanel Orientation="Horizontal">
+                <Button x:Name="SidebarToggleButton"
+                        Width="32"
+                        Height="32"
+                        Margin="4,0,0,4"
+                        Padding="0"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnSidebarToggleButtonClick"
+                        ToolTipService.ToolTip="显示侧边栏"
+                        Visibility="{x:Bind ShowSidebarToggleButton, Mode=OneWay}">
+                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                              FontSize="12"
+                              Glyph="&#xE700;" />
+                </Button>
+
                 <!--  EA18 is the "Shield" glyph  -->
                 <FontIcon x:Uid="ElevationShield"
                           Margin="9,4,0,4"
@@ -45,35 +61,6 @@
                           Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
                           Glyph="&#xEA18;"
                           Visibility="{x:Bind ShowElevationShield, Mode=OneWay}" />
-
-                <!--  Workspace/windows button  -->
-                <Button x:Name="WorkspaceDropdown"
-                        x:Uid="WorkspaceDropdown"
-                        Margin="4,0,0,4"
-                        Padding="8,0,0,0"
-                        VerticalAlignment="Stretch"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Visibility="{x:Bind ShowWorkspacesButton, Mode=OneWay}">
-                    <Button.Content>
-                        <StackPanel Orientation="Horizontal"
-                                    Spacing="8">
-                            <!--  EE40 is the "TaskViewSettings" glyph  -->
-                            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                                      FontSize="12"
-                                      Glyph="&#xEE40;" />
-                            <TextBlock x:Name="WorkspaceNameText"
-                                       Padding="0,0,8,0"
-                                       VerticalAlignment="Center"
-                                       FontSize="12"
-                                       Text="{x:Bind WorkspaceName, Mode=OneWay}"
-                                       Visibility="{x:Bind mtu:Converters.StringNotEmptyToVisibility(WorkspaceName), Mode=OneWay}" />
-                        </StackPanel>
-                    </Button.Content>
-                    <Button.Flyout>
-                        <MenuFlyout x:Name="WorkspaceFlyout" />
-                    </Button.Flyout>
-                </Button>
             </StackPanel>
         </mux:TabView.TabStripHeader>
 

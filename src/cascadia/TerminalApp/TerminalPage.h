@@ -17,6 +17,7 @@
 #include "WindowListEntry.g.h"
 #include "WindowListRequest.g.h"
 #include "Toast.h"
+#include "FolderSidebarControl.h"
 
 #include "WindowsPackageManagerFactory.h"
 
@@ -215,6 +216,7 @@ namespace winrt::TerminalApp::implementation
         bool IsRunningElevated() const noexcept;
 
         void OpenSettingsUI();
+        Windows::UI::Xaml::UIElement GetSidebar() noexcept;
         void WindowActivated(const bool activated);
         bool FocusTab(const winrt::TerminalApp::Tab& tab);
 
@@ -277,10 +279,9 @@ namespace winrt::TerminalApp::implementation
         // (which is a root when the tabs are in the titlebar.)
         Microsoft::UI::Xaml::Controls::TabView _tabView{ nullptr };
         TerminalApp::TabRowControl _tabRow{ nullptr };
+        winrt::com_ptr<implementation::FolderSidebarControl> _sidebarControl{ nullptr };
         Windows::UI::Xaml::Controls::Grid _tabContent{ nullptr };
         Microsoft::UI::Xaml::Controls::SplitButton _newTabButton{ nullptr };
-        Windows::UI::Xaml::Controls::MenuFlyout _workspaceFlyout{ nullptr };
-        Windows::UI::Xaml::Controls::Button _workspaceDropdown{ nullptr };
         winrt::TerminalApp::ColorPickupFlyout _tabColorPicker{ nullptr };
 
         Microsoft::Terminal::Settings::Model::CascadiaSettings _settings{ nullptr };
@@ -625,7 +626,6 @@ namespace winrt::TerminalApp::implementation
 
         void _PopulateContextMenu(const Microsoft::Terminal::Control::TermControl& control, const Microsoft::UI::Xaml::Controls::CommandBarFlyout& sender, const bool withSelection);
         void _PopulateQuickFixMenu(const Microsoft::Terminal::Control::TermControl& control, const Windows::UI::Xaml::Controls::MenuFlyout& sender);
-        void _PopulateWorkspaceFlyout();
         winrt::Windows::UI::Xaml::Controls::MenuFlyout _CreateRunAsAdminFlyout(int profileIndex);
 
         winrt::Microsoft::Terminal::Control::TermControl _senderOrActiveControl(const winrt::Windows::Foundation::IInspectable& sender);
@@ -633,6 +633,19 @@ namespace winrt::TerminalApp::implementation
 
         void _activePaneChanged(winrt::TerminalApp::Tab tab, Windows::Foundation::IInspectable args);
         safe_void_coroutine _doHandleSuggestions(Microsoft::Terminal::Settings::Model::SuggestionsArgs realArgs);
+
+        static std::wstring _normalizeFolderPath(std::wstring_view rawPath, bool validateExists = true);
+        static winrt::hstring _extractFolderDisplayName(std::wstring_view normalizedPath);
+        static bool _folderPathsEqual(std::wstring_view a, std::wstring_view b) noexcept;
+        void _initializeSidebar();
+        void _loadSidebarState();
+        void _persistSidebarFolders();
+        void _toggleSidebar();
+        void _recordTabWorkingDirectory(const Tab& tab, bool isFocusedTab);
+        void _syncSidebarActiveFolder();
+        void _handleSidebarFolderActivated(const winrt::hstring& fullPath);
+        void _handleSidebarFolderDeleteRequested(const winrt::hstring& fullPath);
+        void _handleSidebarWidthChangeCompleted(double newWidth);
 
         void _SendDesktopNotification(const winrt::hstring& tabTitle, const winrt::hstring& body, const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::IPaneContent& content);
 

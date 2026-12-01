@@ -15,6 +15,7 @@
 #include <propvarutil.h>
 
 #include "AppHost.h"
+#include "icon.h"
 #include "resource.h"
 #include "VirtualDesktopUtils.h"
 #include "../../types/inc/User32Utils.hpp"
@@ -1076,12 +1077,13 @@ void WindowEmperor::_createMessageWindow(const wchar_t* className)
         /* hInstance    */ instance,
         /* lpParam      */ this));
 
+    const auto trayIcon = reinterpret_cast<HICON>(GetActiveAppIconHandle(true));
     _notificationIcon.cbSize = sizeof(NOTIFYICONDATA);
     _notificationIcon.hWnd = _window.get();
     _notificationIcon.uID = 1;
     _notificationIcon.uFlags = NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP | NIF_ICON;
     _notificationIcon.uCallbackMessage = WM_NOTIFY_FROM_NOTIFICATION_AREA;
-    _notificationIcon.hIcon = icon;
+    _notificationIcon.hIcon = trayIcon ? trayIcon : icon;
     _notificationIcon.uVersion = NOTIFYICON_VERSION_4;
 
     // AppName happens to be in the ContextMenu's Resources, see GH#12264

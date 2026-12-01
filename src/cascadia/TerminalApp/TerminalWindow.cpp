@@ -798,6 +798,11 @@ namespace winrt::TerminalApp::implementation
         return _root.as<winrt::Windows::UI::Xaml::Controls::Control>();
     }
 
+    UIElement TerminalWindow::GetSidebar() noexcept
+    {
+        return _root ? _root->GetSidebar() : nullptr;
+    }
+
     winrt::Windows::Foundation::Collections::IVector<IPaneContent> TerminalWindow::Panes() const
     {
         return winrt::single_threaded_vector(_root->Panes());

@@ -96,6 +96,9 @@ void IslandWindow::Close()
     // longer able to answer.
     SetWindowLongPtr(_window.get(), GWLP_USERDATA, 0);
 
+    _sidebar = nullptr;
+    _content = nullptr;
+
     if (_source)
     {
         // BODGY
@@ -386,6 +389,12 @@ void IslandWindow::Initialize()
     ShowWindow(_interopWindowHandle, SW_HIDE);
 
     _rootGrid = winrt::Windows::UI::Xaml::Controls::Grid();
+    Controls::ColumnDefinition sidebarColumn{};
+    sidebarColumn.Width(GridLengthHelper::Auto());
+    Controls::ColumnDefinition contentColumn{};
+    contentColumn.Width(GridLengthHelper::FromValueAndType(1, GridUnitType::Star));
+    _rootGrid.ColumnDefinitions().Append(sidebarColumn);
+    _rootGrid.ColumnDefinitions().Append(contentColumn);
     _source.Content(_rootGrid);
 
     // initialize the taskbar object
@@ -751,10 +760,63 @@ void IslandWindow::OnRestore()
     // TODO GH#1989 Stop rendering island content when the app is minimized.
 }
 
+void IslandWindow::SetSidebarContent(winrt::Windows::UI::Xaml::UIElement sidebar)
+{
+    if (_sidebar)
+    {
+        uint32_t index = 0;
+        if (_rootGrid.Children().IndexOf(_sidebar, index))
+        {
+            _rootGrid.Children().RemoveAt(index);
+        }
+    }
+
+    _sidebar = std::move(sidebar);
+    if (_sidebar)
+    {
+        _rootGrid.Children().Append(_sidebar);
+        if (const auto fwe = _sidebar.try_as<winrt::Windows::UI::Xaml::FrameworkElement>())
+        {
+            Controls::Grid::SetColumn(fwe, 0);
+        }
+    }
+}
+
 void IslandWindow::SetContent(winrt::Windows::UI::Xaml::UIElement content)
 {
-    _rootGrid.Children().Clear();
-    _rootGrid.Children().Append(content);
+    if (_content)
+    {
+        uint32_t index = 0;
+        if (_rootGrid.Children().IndexOf(_content, index))
+        {
+            _rootGrid.Children().RemoveAt(index);
+        }
+    }
+
+    _content = std::move(content);
+    if (_content)
+    {
+        _rootGrid.Children().Append(_content);
+        if (const auto fwe = _content.try_as<winrt::Windows::UI::Xaml::FrameworkElement>())
+        {
+            Controls::Grid::SetColumn(fwe, 1);
+        }
+    }
+}
+
+LONG IslandWindow::_GetSidebarPhysicalWidth() const noexcept
+{
+    if (_sidebar)
+    {
+        if (const auto fwe = _sidebar.try_as<winrt::Windows::UI::Xaml::FrameworkElement>())
+        {
+            if (fwe.Visibility() == winrt::Windows::UI::Xaml::Visibility::Visible)
+            {
+                return static_cast<LONG>(std::lround(fwe.ActualWidth() * GetCurrentDpiScale()));
+            }
+        }
+    }
+    return 0;
 }
 
 // Method Description:
@@ -793,7 +855,7 @@ til::size IslandWindow::GetTotalNonClientExclusiveSize(const UINT dpi) const noe
 {
     const auto islandFrame{ GetNonClientFrame(dpi) };
     return {
-        islandFrame.right - islandFrame.left,
+        islandFrame.right - islandFrame.left + _GetSidebarPhysicalWidth(),
         islandFrame.bottom - islandFrame.top
     };
 }

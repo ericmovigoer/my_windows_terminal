@@ -33,6 +33,11 @@ namespace winrt::TerminalApp::implementation
     {
     }
 
+    void TabRowControl::OnSidebarToggleButtonClick(const IInspectable&, const WUX::RoutedEventArgs&)
+    {
+        SidebarToggleRequested.raise(*this, nullptr);
+    }
+
     // Method Description:
     // - Bound in Drag&Drop of the Xaml editor to the [+] button.
     // Arguments:

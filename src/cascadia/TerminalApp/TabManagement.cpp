@@ -205,6 +205,8 @@ namespace winrt::TerminalApp::implementation
         // This kicks off TabView::SelectionChanged, in response to which
         // we'll attach the terminal's Xaml control to the Xaml root.
         _tabView.SelectedItem(tabViewItem);
+
+        _recordTabWorkingDirectory(*newTabImpl, *newTabImpl == _GetFocusedTab());
     }
 
     // Method Description:
@@ -1123,6 +1125,7 @@ namespace winrt::TerminalApp::implementation
             {
                 auto profile = tabImpl->GetFocusedProfile();
                 _UpdateBackground(profile);
+                _recordTabWorkingDirectory(*tabImpl, true);
             }
 
             _adjustProcessPriorityThrottled->Run();

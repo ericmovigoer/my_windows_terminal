@@ -58,6 +58,9 @@
     <Page Include="TabRowControl.xaml">
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="FolderSidebarControl.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="TabHeaderControl.xaml">
       <SubType>Designer</SubType>
     </Page>
@@ -119,6 +122,9 @@
     </ClInclude>
     <ClInclude Include="TabRowControl.h">
       <DependentUpon>TabRowControl.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="FolderSidebarControl.h">
+      <DependentUpon>FolderSidebarControl.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="TabHeaderControl.h">
       <DependentUpon>TabHeaderControl.xaml</DependentUpon>
@@ -231,6 +237,9 @@
     <ClCompile Include="TabRowControl.cpp">
       <DependentUpon>TabRowControl.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="FolderSidebarControl.cpp">
+      <DependentUpon>FolderSidebarControl.xaml</DependentUpon>
+    </ClCompile>
     <ClCompile Include="TabHeaderControl.cpp">
       <DependentUpon>TabHeaderControl.xaml</DependentUpon>
     </ClCompile>
@@ -337,6 +346,10 @@
     </Midl>
     <Midl Include="TabRowControl.idl">
       <DependentUpon>TabRowControl.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Midl>
+    <Midl Include="FolderSidebarControl.idl">
+      <DependentUpon>FolderSidebarControl.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Midl>
     <Midl Include="TabHeaderControl.idl">

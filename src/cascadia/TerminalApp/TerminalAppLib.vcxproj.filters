@@ -94,6 +94,9 @@
     <Page Include="TabRowControl.xaml">
       <Filter>controls</Filter>
     </Page>
+    <Page Include="FolderSidebarControl.xaml">
+      <Filter>controls</Filter>
+    </Page>
     <Page Include="TabHeaderControl.xaml">
       <Filter>controls</Filter>
     </Page>

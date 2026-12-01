@@ -99,6 +99,7 @@ namespace TerminalApp
         TaskbarState TaskbarState{ get; };
 
         Windows.UI.Xaml.Media.Brush TitlebarBrush { get; };
+        Windows.UI.Xaml.UIElement GetSidebar();
         void WindowActivated(Boolean activated);
         void SendContentToOther(RequestReceiveContentArgs args);
 

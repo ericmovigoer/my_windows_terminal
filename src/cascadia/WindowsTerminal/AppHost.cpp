@@ -314,6 +314,10 @@ void AppHost::Initialize()
 
     // Set up the content of the application. If the app has a custom titlebar,
     // set that content as well.
+    if (const auto sidebar = _windowLogic.GetSidebar())
+    {
+        _window->SetSidebarContent(sidebar);
+    }
     _window->SetContent(_windowLogic.GetRoot());
     _window->OnAppInitialized();
 }

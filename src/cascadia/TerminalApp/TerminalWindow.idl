@@ -67,6 +67,7 @@ namespace TerminalApp
         void PersistState();
 
         Windows.UI.Xaml.UIElement GetRoot();
+        Windows.UI.Xaml.UIElement GetSidebar();
         IVector<IPaneContent> Panes { get; };
 
         String Title { get; };

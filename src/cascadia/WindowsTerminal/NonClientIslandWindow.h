@@ -41,6 +41,7 @@ public:
     void Initialize() override;
 
     void OnAppInitialized() override;
+    void SetSidebarContent(winrt::Windows::UI::Xaml::UIElement sidebar) override;
     void SetContent(winrt::Windows::UI::Xaml::UIElement content) override;
     void SetTitlebarContent(winrt::Windows::UI::Xaml::UIElement content);
     void OnApplicationThemeChanged(const winrt::Windows::UI::Xaml::ElementTheme& requestedTheme) override;
@@ -99,6 +100,7 @@ private:
     {
         winrt::Windows::UI::Xaml::Controls::Border::SizeChanged_revoker dragBarSizeChanged;
         winrt::Windows::UI::Xaml::Controls::Grid::SizeChanged_revoker rootGridSizeChanged;
+        winrt::Windows::UI::Xaml::FrameworkElement::SizeChanged_revoker sidebarSizeChanged;
         winrt::TerminalApp::TitlebarControl::Loaded_revoker titlebarLoaded;
     } _callbacks{};
 };
