@@ -84,5 +84,9 @@ $Path | Where { $_ -Like "*.xml" } | ForEach-Object {
 } | Out-File -Encoding:utf8NoBOM $dumpListFile
 
 & $MakePriPath new /pr $tempDir /cf $priConfig /o /in $IndexName /of $OutputPath
+$makePriExitCode = $LASTEXITCODE
 
 Remove-Item -Recurse -Force $tempDir
+If ($makePriExitCode -ne 0) {
+    Throw "MakePri failed to merge resource indexes (exit code $makePriExitCode)"
+}

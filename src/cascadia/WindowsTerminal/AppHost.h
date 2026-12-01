@@ -191,7 +191,6 @@ private:
         winrt::event_token WindowActivated;
         winrt::event_token WindowMoved;
         winrt::event_token ShouldExitFullscreen;
-        winrt::event_token WindowCloseButtonClicked;
         winrt::event_token DragRegionClicked;
         winrt::event_token WindowVisibilityChanged;
         winrt::event_token MaximizeChanged;

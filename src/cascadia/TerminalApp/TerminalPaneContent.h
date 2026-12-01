@@ -55,7 +55,7 @@ namespace winrt::TerminalApp::implementation
             return _profile;
         }
 
-        winrt::hstring Title() { return _control.Title(); }
+        winrt::hstring Title();
         uint64_t TaskbarState() { return _control.TaskbarState(); }
         uint64_t TaskbarProgress() { return _control.TaskbarProgress(); }
         bool ReadOnly() { return _control.ReadOnly(); }

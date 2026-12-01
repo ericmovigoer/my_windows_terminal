@@ -214,9 +214,19 @@ void Terminal::SetTaskbarProgress(const ::Microsoft::Console::VirtualTerminal::D
     }
 }
 
+void Terminal::SetWorkingDirectoryChangedCallback(std::function<void()> pfn) noexcept
+{
+    _pfnWorkingDirectoryChanged.swap(pfn);
+}
+
 void Terminal::SetWorkingDirectory(std::wstring_view uri)
 {
     _assertLocked();
+
+    if (_workingDirectory == uri)
+    {
+        return;
+    }
 
     static bool logged = false;
     if (!logged)
@@ -232,6 +242,10 @@ void Terminal::SetWorkingDirectory(std::wstring_view uri)
     }
 
     _workingDirectory = uri;
+    if (_pfnWorkingDirectoryChanged)
+    {
+        _pfnWorkingDirectoryChanged();
+    }
 }
 
 void Terminal::PlayMidiNote(const int noteNumber, const int velocity, const std::chrono::microseconds duration)

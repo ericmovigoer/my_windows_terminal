@@ -79,6 +79,23 @@ namespace winrt::TerminalApp::implementation
         return _profile.Icon().Resolved();
     }
 
+    winrt::hstring TerminalPaneContent::Title()
+    {
+        if (_control.Settings().SuppressApplicationTitle())
+        {
+            return _control.Title();
+        }
+
+        const auto directory = _control.WorkingDirectory();
+        if (!directory.empty())
+        {
+            const auto path = std::filesystem::path{ std::wstring_view{ directory } }.lexically_normal();
+            const auto folder = path.has_filename() ? path.filename() : path.parent_path().filename();
+            return winrt::hstring{ folder.empty() ? path.native() : folder.native() };
+        }
+        return _control.Title();
+    }
+
     Windows::Foundation::IReference<winrt::Windows::UI::Color> TerminalPaneContent::TabColor() const noexcept
     {
         return _control.TabColor();

@@ -10,6 +10,11 @@ Param(
     [string]
     $TerminalLayout,
 
+    [Parameter(Mandatory, ParameterSetName = 'Recipe')]
+    [ValidateScript({Test-Path $_ -Type Leaf})]
+    [string]
+    $TerminalRecipe,
+
     [Parameter(Mandatory, HelpMessage="Path to Xaml AppX", ParameterSetName='AppX')]
     [Parameter(Mandatory, HelpMessage="Path to Xaml AppX", ParameterSetName='Layout')]
     [ValidateScript({Test-Path $_ -Type Leaf})]
@@ -18,19 +23,22 @@ Param(
 
     [Parameter(HelpMessage="Output Directory", ParameterSetName='AppX')]
     [Parameter(HelpMessage="Output Directory", ParameterSetName='Layout')]
+    [Parameter(Mandatory, ParameterSetName='Recipe')]
     [string]
     $Destination = ".",
 
     [Parameter(HelpMessage="Path to makeappx.exe", ParameterSetName='AppX')]
     [Parameter(HelpMessage="Path to makeappx.exe", ParameterSetName='Layout')]
+    [Parameter(HelpMessage="Path to makeappx.exe", ParameterSetName='Recipe')]
     [ValidateScript({Test-Path $_ -Type Leaf})]
     [string]
     $MakeAppxPath,
 
     [Parameter(HelpMessage="Include the portable mode marker file by default", ParameterSetName='AppX')]
     [Parameter(HelpMessage="Include the portable mode marker file by default", ParameterSetName='Layout')]
+    [Parameter(HelpMessage="Include the portable mode marker file by default", ParameterSetName='Recipe')]
     [switch]
-    $PortableMode = $PSCmdlet.ParameterSetName -eq 'Layout'
+    $PortableMode = $PSCmdlet.ParameterSetName -ne 'AppX'
 )
 
 $filesToRemove = @("*.xml", "*.winmd", "Appx*", "Images/*Tile*", "Images/*Logo*") # Remove from Terminal
@@ -49,9 +57,18 @@ If ($null -Eq (Get-Item $MakeAppxPath -EA:SilentlyContinue)) {
     Exit 1
 }
 
-$tempDir = Join-Path ([System.IO.Path]::GetTempPath()) "tmp$([Convert]::ToString((Get-Random 65535),16).PadLeft(4,'0')).tmp"
+$tempDir = Join-Path ([System.IO.Path]::GetTempPath()) "terminal-$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path $tempDir | Out-Null
 
+If ($TerminalRecipe) {
+    $recipe = [xml](Get-Content -LiteralPath $TerminalRecipe -Raw)
+    $XamlAppX = & (Join-Path $PSScriptRoot "Get-DependenciesFromAppxRecipe.ps1") -Path $TerminalRecipe |
+        Where-Object Name -Like 'Microsoft.UI.Xaml*.appx' |
+        Select-Object -ExpandProperty FullName -Unique
+    If (@($XamlAppX).Count -ne 1) {
+        Throw "Expected one Microsoft.UI.Xaml dependency in $TerminalRecipe"
+    }
+}
 $XamlAppX = Get-Item $XamlAppX | Select-Object -Expand FullName
 
 ########
@@ -63,6 +80,8 @@ If ($TerminalAppX) {
 	& tar.exe -x -f "$TerminalAppX" -C $tempDir AppxManifest.xml
 } ElseIf($TerminalLayout) {
 	$appxManifestPath = Join-Path $TerminalLayout AppxManifest.xml
+} Else {
+    $appxManifestPath = $recipe.Project.ItemGroup.AppxManifest.Include | Where-Object { $_ } | Select-Object -First 1
 }
 $manifest = [xml](Get-Content $appxManifestPath)
 $pfn = $manifest.Package.Identity.Name
@@ -87,6 +106,15 @@ If ($TerminalAppX) {
 	}
 } ElseIf ($TerminalLayout) {
 	Copy-Item -Recurse -Path $TerminalLayout -Destination $terminalAppPath
+} Else {
+    New-Item -ItemType Directory -Path $terminalAppPath | Out-Null
+    Foreach ($file in $recipe.Project.ItemGroup.AppxPackagedFile | Where-Object { $_ }) {
+        If ([System.IO.Path]::GetExtension($file.PackagePath) -notin '.pdb', '.xaml') {
+            $targetPath = Join-Path $terminalAppPath $file.PackagePath
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $targetPath) | Out-Null
+            Copy-Item -LiteralPath $file.Include -Destination $targetPath
+        }
+    }
 }
 
 $xamlAppPath = Join-Path $tempdir "xaml"
@@ -131,6 +159,7 @@ $finalTerminalPriFile = Join-Path $terminalAppPath "resources.pri"
 & (Join-Path $PSScriptRoot "Merge-TerminalAndXamlResources.ps1") `
     -TerminalRoot $terminalAppPath `
     -XamlRoot $xamlAppPath `
+    -MakePriPath (Join-Path (Split-Path -Parent $MakeAppxPath) "MakePri.exe") `
     -OutputPath $finalTerminalPriFile `
     -Verbose:$Verbose | Out-Host
 
@@ -152,4 +181,40 @@ If ($PSCmdlet.ParameterSetName -Eq "AppX") {
 	Get-Item $outputZip
 } ElseIf ($PSCmdlet.ParameterSetName -Eq "Layout") {
 	Get-Item $terminalAppPath
+} Else {
+    $destinationPath = (New-Item -ItemType Directory -Path $Destination -Force).FullName
+    $outputPath = Join-Path $destinationPath "MyWindowsTerminal-$architecture"
+    $stagingPath = Join-Path $destinationPath "portable-$([guid]::NewGuid())"
+    $backupPath = "$stagingPath.previous"
+    New-Item -ItemType Directory -Path $stagingPath | Out-Null
+
+    Try {
+        $hasExistingOutput = Test-Path -LiteralPath $outputPath
+        If ($hasExistingOutput) {
+            # Preserve portable settings and other user files across builds.
+            Get-ChildItem -LiteralPath $outputPath -Force | Copy-Item -Recurse -Destination $stagingPath -Force
+        }
+        Get-ChildItem -LiteralPath $terminalAppPath -Force | Copy-Item -Recurse -Destination $stagingPath -Force
+
+        If ($hasExistingOutput) {
+            [System.IO.Directory]::Move($outputPath, $backupPath)
+        }
+        Try {
+            [System.IO.Directory]::Move($stagingPath, $outputPath)
+        } Catch {
+            If ($hasExistingOutput) {
+                [System.IO.Directory]::Move($backupPath, $outputPath)
+            }
+            Throw
+        }
+        If ($hasExistingOutput) {
+            Remove-Item -LiteralPath $backupPath -Recurse -Force
+        }
+    } Finally {
+        If (Test-Path -LiteralPath $stagingPath) {
+            Remove-Item -LiteralPath $stagingPath -Recurse -Force
+        }
+        Remove-Item -LiteralPath $tempDir -Recurse -Force
+    }
+    Get-Item -LiteralPath $outputPath
 }

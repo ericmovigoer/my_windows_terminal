@@ -684,6 +684,10 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
                 (msg.wParam == VK_F7 && keyDown) ||
                 // GH#6421: System XAML will never send an Alt KeyUp event. Same thing here.
                 (msg.wParam == VK_MENU && !keyDown) ||
+                // Route Alt+F4 to the window before XAML can handle it as a key binding.
+                (msg.wParam == VK_F4 && msg.message == WM_SYSKEYDOWN &&
+                 WI_IsFlagSet(HIWORD(msg.lParam), KF_ALTDOWN) &&
+                 GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_SHIFT) >= 0) ||
                 // GH#7125: System XAML will show a system dialog on Alt Space.
                 // We want to handle it ourselves and there's no way to suppress it.
                 // It almost seems like there's a pattern here...
@@ -756,7 +760,8 @@ void WindowEmperor::_dispatchSpecialKey(const MSG& msg) const
 {
     // Each CoreInput window is a child of our IslandWindow.
     // We can figure out the IslandWindow HWND via GetAncestor().
-    const auto hwnd = GetAncestor(msg.hwnd, GA_ROOT);
+    const bool closeWindow = msg.wParam == VK_F4;
+    const auto hwnd = closeWindow ? GetForegroundWindow() : GetAncestor(msg.hwnd, GA_ROOT);
     AppHost* window = nullptr;
 
     for (const auto& h : _windows)
@@ -767,6 +772,15 @@ void WindowEmperor::_dispatchSpecialKey(const MSG& msg) const
             window = h.get();
             break;
         }
+    }
+
+    if (closeWindow)
+    {
+        if (window)
+        {
+            SendMessageW(hwnd, WM_CLOSE, 0, 0);
+        }
+        return;
     }
 
     // Fallback.
@@ -1277,6 +1291,18 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
             {
                 const auto handoff = deserializeHandoffPayload(static_cast<const uint8_t*>(cds->lpData), static_cast<const uint8_t*>(cds->lpData) + cds->cbData);
                 const auto argv = commandlineToArgArray(handoff.args.c_str());
+                if (argv.size() == 1 && !_windows.empty())
+                {
+                    SummonWindowSelectionArgs args;
+                    args.SummonBehavior.MoveToCurrentDesktop(true);
+                    args.SummonBehavior.ToMonitor(TerminalApp::MonitorBehavior::InPlace);
+                    args.SummonBehavior.ToggleVisibility(false);
+                    if (_summonWindow(args))
+                    {
+                        return 0;
+                    }
+                }
+
                 // When a toast notification is clicked, Windows launches a new
                 // wt.exe with "--from-toast". That instance hands off here via
                 // WM_COPYDATA. We already handle activation in-process via the
@@ -1474,8 +1500,11 @@ void WindowEmperor::_finalizeSessionPersistence() const
     }
 }
 
+static constexpr ULONG_PTR NotificationIconQuitItemData = 1;
+
 void WindowEmperor::_notificationAreaMenuRequested(const WPARAM wParam)
 {
+    auto quitLabel = std::wstring{ ActionArgFactory::GetNameForAction(ShortcutAction::Quit) };
     const auto menu = CreatePopupMenu();
     if (!menu)
     {
@@ -1530,6 +1559,15 @@ void WindowEmperor::_notificationAreaMenuRequested(const WPARAM wParam)
         AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(submenu), RS_(L"NotificationIconWindowSubmenu").c_str());
     }
 
+    AppendMenuW(menu, MF_SEPARATOR, 0, L"");
+    const MENUITEMINFOW quitItem{
+        .cbSize = sizeof(MENUITEMINFOW),
+        .fMask = MIIM_STRING | MIIM_DATA,
+        .dwItemData = NotificationIconQuitItemData,
+        .dwTypeData = quitLabel.data(),
+    };
+    InsertMenuItemW(menu, gsl::narrow_cast<UINT>(GetMenuItemCount(menu)), TRUE, &quitItem);
+
     // We'll need to set our window to the foreground before calling
     // TrackPopupMenuEx or else the menu won't dismiss when clicking away.
     SetForegroundWindow(_window.get());
@@ -1551,13 +1589,25 @@ void WindowEmperor::_notificationAreaMenuClicked(const WPARAM wParam, const LPAR
 {
     const auto menu = reinterpret_cast<HMENU>(lParam);
     const auto menuItemIndex = LOWORD(wParam);
-    const auto windowId = GetMenuItemID(menu, menuItemIndex);
+    MENUITEMINFOW item{
+        .cbSize = sizeof(MENUITEMINFOW),
+        .fMask = MIIM_ID | MIIM_DATA,
+    };
+    if (!GetMenuItemInfoW(menu, menuItemIndex, TRUE, &item))
+    {
+        return;
+    }
+    if (item.dwItemData == NotificationIconQuitItemData)
+    {
+        PostQuitMessage(0);
+        return;
+    }
 
     // _notificationAreaMenuRequested constructs each menu item with an ID
     // that is either 0 for "Focus Terminal" or >0 for a specific window ID.
     // This works well for us because valid window IDs are always >0.
     SummonWindowSelectionArgs args;
-    args.WindowID = windowId;
+    args.WindowID = item.wID;
     args.SummonBehavior.ToggleVisibility(false);
     args.SummonBehavior.MoveToCurrentDesktop(false);
     args.SummonBehavior.ToMonitor(winrt::TerminalApp::MonitorBehavior::InPlace);

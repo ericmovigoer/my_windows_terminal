@@ -227,12 +227,6 @@ void AppHost::Initialize()
     //   this), so instead they go in their own special helper struct.
     // * they all need to be manually revoked in _revokeWindowCallbacks.
 
-    // Register the 'X' button of the window for a warning experience of multiple
-    // tabs opened, this is consistent with Alt+F4 closing
-    _windowCallbacks.WindowCloseButtonClicked = _window->WindowCloseButtonClicked([this]() {
-        _windowLogic.CloseWindow();
-    });
-
     // Add an event handler to plumb clicks in the titlebar area down to the
     // application layer.
     _windowCallbacks.DragRegionClicked = _window->DragRegionClicked([this]() { _windowLogic.TitlebarClicked(); });
@@ -405,7 +399,6 @@ void AppHost::_revokeWindowCallbacks()
     _window->WindowActivated(_windowCallbacks.WindowActivated);
     _window->WindowMoved(_windowCallbacks.WindowMoved);
     _window->ShouldExitFullscreen(_windowCallbacks.ShouldExitFullscreen);
-    _window->WindowCloseButtonClicked(_windowCallbacks.WindowCloseButtonClicked);
     _window->DragRegionClicked(_windowCallbacks.DragRegionClicked);
     _window->WindowVisibilityChanged(_windowCallbacks.WindowVisibilityChanged);
     _window->MaximizeChanged(_windowCallbacks.MaximizeChanged);
@@ -885,45 +878,34 @@ void AppHost::_WindowActivated(bool activated)
 
 safe_void_coroutine AppHost::HandleSummon(const winrt::TerminalApp::SummonWindowBehavior args) const
 {
-    _window->SummonWindow(args);
-
-    if (!args || !args.MoveToCurrentDesktop())
+    GUID currentDesktop{};
+    if (!args || !args.MoveToCurrentDesktop() || !VirtualDesktopUtils::GetCurrentVirtualDesktopId(&currentDesktop))
     {
+        _window->SummonWindow(args);
         co_return;
     }
 
-    const auto desktopManager = getDesktopManager();
-    if (!desktopManager)
-    {
-        co_return;
-    }
+    // Move the window before activating it, since activation can switch desktops.
+    const auto hwnd = _window->GetHandle();
+    const auto dispatcher = _windowLogic.GetRoot().Dispatcher();
+    const auto weakThis = weak_from_this();
 
-    // Just like AppHost::GetVirtualDesktopId:
-    // IVirtualDesktopManager is cross-process COM into explorer.exe,
-    // and we can't use that on the UI thread.
+    // IVirtualDesktopManager calls into Explorer and can block the UI thread.
     co_await winrt::resume_background();
-
-    // First thing - make sure that we're not on the current desktop. If
-    // we are, then don't call MoveWindowToDesktop. This is to mitigate
-    // MSFT:33035972
-    BOOL onCurrentDesktop{ false };
-    if (SUCCEEDED(desktopManager->IsWindowOnCurrentVirtualDesktop(_window->GetHandle(), &onCurrentDesktop)) && onCurrentDesktop)
+    if (const auto desktopManager = getDesktopManager())
     {
-        // If we succeeded, and the window was on the current desktop, then do nothing.
-    }
-    else
-    {
-        // Here, we either failed to check if the window is on the
-        // current desktop, or it wasn't on that desktop. In both those
-        // cases, just move the window.
-
-        GUID currentlyActiveDesktop{ 0 };
-        if (VirtualDesktopUtils::GetCurrentVirtualDesktopId(&currentlyActiveDesktop))
+        // Avoid moving windows already on the current desktop (MSFT:33035972).
+        BOOL onCurrentDesktop = FALSE;
+        if (FAILED(desktopManager->IsWindowOnCurrentVirtualDesktop(hwnd, &onCurrentDesktop)) || !onCurrentDesktop)
         {
-            LOG_IF_FAILED(desktopManager->MoveWindowToDesktop(_window->GetHandle(), currentlyActiveDesktop));
+            LOG_IF_FAILED(desktopManager->MoveWindowToDesktop(hwnd, currentDesktop));
         }
-        // If GetCurrentVirtualDesktopId failed, then just leave the window
-        // where it is. Nothing else to be done :/
+    }
+
+    co_await wil::resume_foreground(dispatcher);
+    if (const auto strongThis = weakThis.lock(); strongThis && _windowLogic)
+    {
+        _window->SummonWindow(args);
     }
 }
 

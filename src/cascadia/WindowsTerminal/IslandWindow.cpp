@@ -589,10 +589,8 @@ void IslandWindow::_OnGetMinMaxInfo(const WPARAM /*wParam*/, const LPARAM lParam
     }
     case WM_CLOSE:
     {
-        // If the user wants to close the app by clicking 'X' button,
-        // we hand off the close experience to the app layer. If all the tabs
-        // are closed, the window will be closed as well.
-        WindowCloseButtonClicked.raise();
+        // Minimizing sends WM_SIZE and hides the window in the notification area.
+        ShowWindow(GetHandle(), SW_MINIMIZE);
         return 0;
     }
     case WM_MOUSEHWHEEL:

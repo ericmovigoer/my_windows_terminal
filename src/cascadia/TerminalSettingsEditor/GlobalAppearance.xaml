@@ -190,7 +190,8 @@
             <local:SettingsExpander.HeaderIcon>
                 <FontIcon Glyph="&#xE944;" />
             </local:SettingsExpander.HeaderIcon>
-            <ToggleSwitch IsOn="{x:Bind ViewModel.AlwaysShowNotificationIcon, Mode=TwoWay}"
+            <ToggleSwitch IsEnabled="False"
+                          IsOn="{x:Bind ViewModel.AlwaysShowNotificationIcon, Mode=OneWay}"
                           Style="{StaticResource ToggleSwitchInExpanderStyle}" />
             <local:SettingsExpander.Items>
 
@@ -198,7 +199,8 @@
                 <local:SettingsCard x:Name="MinimizeToNotificationArea"
                                     ContentAlignment="Left">
                     <CheckBox x:Uid="Globals_MinimizeToNotificationArea"
-                              IsChecked="{x:Bind ViewModel.MinimizeToNotificationArea, Mode=TwoWay}" />
+                              IsChecked="{x:Bind ViewModel.MinimizeToNotificationArea, Mode=OneWay}"
+                              IsEnabled="False" />
                 </local:SettingsCard>
             </local:SettingsExpander.Items>
         </local:SettingsExpander>

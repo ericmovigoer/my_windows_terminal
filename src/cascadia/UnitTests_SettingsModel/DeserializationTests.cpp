@@ -28,6 +28,7 @@ namespace SettingsModelUnitTests
         TEST_METHOD(ValidateDuplicateProfiles);
         TEST_METHOD(ValidateManyWarnings);
         TEST_METHOD(LayerGlobalProperties);
+        TEST_METHOD(TraySettingsStayEnabled);
         TEST_METHOD(ValidateProfileOrdering);
         TEST_METHOD(ValidateHideProfiles);
         TEST_METHOD(TestReorderWithNullGuids);
@@ -380,6 +381,26 @@ namespace SettingsModelUnitTests
         VERIFY_ARE_EQUAL(240, settings->WindowSettingsDefaults().InitialCols());
         VERIFY_ARE_EQUAL(60, settings->WindowSettingsDefaults().InitialRows());
         VERIFY_ARE_EQUAL(false, settings->WindowSettingsDefaults().ShowTabsInTitlebar());
+    }
+
+    void DeserializationTests::TraySettingsStayEnabled()
+    {
+        static constexpr std::string_view inboxSettings{ R"({})" };
+        static constexpr std::string_view userSettings{ R"({
+            "alwaysShowNotificationIcon": false,
+            "minimizeToNotificationArea": false,
+            "profiles": [
+                { "guid": "{6239a42c-0000-49a3-80bd-e8fdd045185c}" }
+            ]
+        })" };
+
+        const auto defaults = CascadiaSettings::LoadDefaults();
+        VERIFY_IS_TRUE(defaults.GlobalSettings().AlwaysShowNotificationIcon());
+        VERIFY_IS_TRUE(defaults.WindowSettingsDefaults().MinimizeToNotificationArea());
+
+        const auto settings = winrt::make_self<implementation::CascadiaSettings>(userSettings, inboxSettings);
+        VERIFY_IS_TRUE(settings->GlobalSettings().AlwaysShowNotificationIcon());
+        VERIFY_IS_TRUE(settings->WindowSettingsDefaults().MinimizeToNotificationArea());
     }
 
     void DeserializationTests::ValidateProfileOrdering()

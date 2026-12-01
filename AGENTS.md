@@ -72,3 +72,5 @@ Explain the restriction to the requester. Attempting a workaround is considered 
 
 不强制遵循 ASD-STE100 的英文受控词典及字数限制。
 
+默认使用简体中文回答问题、写文档。
+

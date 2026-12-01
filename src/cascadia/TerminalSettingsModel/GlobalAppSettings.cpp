@@ -185,9 +185,14 @@ void GlobalAppSettings::LayerJson(const Json::Value& json, const OriginTag origi
         }
     }
 
-#define GLOBAL_SETTINGS_LAYER_JSON(type, name, jsonKey, ...) \
-    JsonUtils::GetValueForKey(json, jsonKey, _##name);       \
-    _logSettingIfSet(jsonKey, _##name.has_value());
+    // Keep the tray settings at their defaults regardless of the values in JSON.
+#define GLOBAL_SETTINGS_LAYER_JSON(type, name, jsonKey, ...)                                  \
+    if constexpr (std::string_view{ jsonKey } != "alwaysShowNotificationIcon" &&               \
+                  std::string_view{ jsonKey } != "minimizeToNotificationArea")                 \
+    {                                                                                         \
+        JsonUtils::GetValueForKey(json, jsonKey, _##name);                                     \
+        _logSettingIfSet(jsonKey, _##name.has_value());                                        \
+    }
 
     MTSM_GLOBAL_SETTINGS(GLOBAL_SETTINGS_LAYER_JSON)
 #undef GLOBAL_SETTINGS_LAYER_JSON

@@ -30,8 +30,8 @@
     "disableAnimations": false,
     "startupActions": "",
     "focusFollowMouse": false,
-    "minimizeToNotificationArea": false,
-    "alwaysShowNotificationIcon": false,
+    "minimizeToNotificationArea": true,
+    "alwaysShowNotificationIcon": true,
 
     "profiles":
     [
@@ -697,7 +697,6 @@
     ],
     "keybindings": [
         // Application-level Keys
-        { "keys": "alt+f4", "id": "Terminal.CloseWindow" },
         { "keys": "alt+enter", "id": "Terminal.ToggleFullscreen" },
         { "keys": "f11", "id": "Terminal.ToggleFullscreen" },
         { "keys": "ctrl+shift+space", "id": "Terminal.OpenNewTabDropdown" },

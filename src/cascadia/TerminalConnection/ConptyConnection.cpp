@@ -5,6 +5,7 @@
 #include "ConptyConnection.h"
 
 #include <conpty-static.h>
+#include <shellapi.h>
 #include <winmeta.h>
 
 #include "CTerminalHandoff.h"
@@ -27,6 +28,74 @@ using namespace ::Microsoft::Console;
 
 namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
 {
+    static void _enableWorkingDirectoryReporting(std::wstring& commandline, til::env& environment)
+    {
+        if (commandline.empty())
+        {
+            return;
+        }
+
+        int argc = 0;
+        const wil::unique_hlocal_ptr<PWSTR[]> argv{ CommandLineToArgvW(commandline.c_str(), &argc) };
+        if (!argv || argc == 0)
+        {
+            return;
+        }
+
+        const auto name = std::filesystem::path{ argv[0] }.filename().native();
+        const auto isShell = [&](std::wstring_view bareName, std::wstring_view exeName) {
+            return til::equals_insensitive_ascii(name, bareName) || til::equals_insensitive_ascii(name, exeName);
+        };
+
+        if (isShell(L"cmd", L"cmd.exe"))
+        {
+            constexpr std::wstring_view reportDirectory{ L"$E]9;9;$P$E\\" };
+            auto& prompt = environment.as_map()[L"PROMPT"];
+            if (prompt.empty())
+            {
+                prompt = L"$P$G";
+            }
+            if (!prompt.starts_with(reportDirectory))
+            {
+                prompt.insert(0, reportDirectory);
+            }
+        }
+        else if (isShell(L"powershell", L"powershell.exe") || isShell(L"pwsh", L"pwsh.exe"))
+        {
+            // A startup command or script already controls what happens in these sessions.
+            // Append our prompt hook only to interactive invocations with startup flags.
+            bool noExit = false;
+            for (int i = 1; i < argc; ++i)
+            {
+                const std::wstring_view arg{ argv[i] };
+                if (til::equals_insensitive_ascii(arg, L"-NoExit"))
+                {
+                    noExit = true;
+                }
+                else if (til::equals_insensitive_ascii(arg, L"-WorkingDirectory") && i + 1 < argc && isShell(L"pwsh", L"pwsh.exe"))
+                {
+                    ++i;
+                }
+                else if (!til::equals_insensitive_ascii(arg, L"-NoLogo") && !til::equals_insensitive_ascii(arg, L"-NoProfile"))
+                {
+                    return;
+                }
+            }
+
+            // Run after the user's profile so we can preserve its prompt function.
+            if (!noExit)
+            {
+                commandline.append(L" -NoExit");
+            }
+            commandline.append(
+                LR"( -Command "$global:MyWindowsTerminalOriginalPrompt = $function:prompt; )"
+                LR"(function global:prompt { $text = & $global:MyWindowsTerminalOriginalPrompt; )"
+                LR"($location = $ExecutionContext.SessionState.Path.CurrentLocation; )"
+                LR"(if ($location.Provider.Name -eq 'FileSystem') { )"
+                LR"([Console]::Write(('{0}]9;9;{1}{0}\' -f [char]27, $location.ProviderPath)) }; $text }")");
+        }
+    }
+
     // Function Description:
     // - launches the client application attached to the new pseudoconsole
     void ConptyConnection::_LaunchAttachedClient()
@@ -147,6 +216,8 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
                 wslEnv.insert(0, additionalWslEnv);
             }
         }
+
+        _enableWorkingDirectoryReporting(cmdline, environment);
 
         auto newEnvVars = environment.to_string();
         const auto lpEnvironment = newEnvVars.empty() ? nullptr : newEnvVars.data();

@@ -563,6 +563,8 @@ void TerminalCoreUnitTests::TerminalApiTest::SetWorkingDirectory()
     // Test setting working directory using OSC 9;9
     // Initial CWD should be empty
     VERIFY_IS_TRUE(term.GetWorkingDirectory().empty());
+    int workingDirectoryChanges = 0;
+    term.SetWorkingDirectoryChangedCallback([&] { ++workingDirectoryChanges; });
 
     // Invalid sequences should not change CWD
     stateMachine.ProcessString(L"\x1b]9;9\x1b\\");
@@ -594,10 +596,18 @@ void TerminalCoreUnitTests::TerminalApiTest::SetWorkingDirectory()
 
     stateMachine.ProcessString(L"\x1b]9;9;No quotes \"until\" later\x1b\\");
     VERIFY_IS_TRUE(term.GetWorkingDirectory().empty());
+    VERIFY_ARE_EQUAL(0, workingDirectoryChanges);
 
     // Valid sequences should change CWD
     stateMachine.ProcessString(L"\x1b]9;9;\"C:\\\"\x1b\\");
     VERIFY_ARE_EQUAL(term.GetWorkingDirectory(), L"C:\\");
+    VERIFY_ARE_EQUAL(1, workingDirectoryChanges);
+    stateMachine.ProcessString(L"\x1b]9;9;C:\\\x1b\\");
+    VERIFY_ARE_EQUAL(1, workingDirectoryChanges);
+
+    stateMachine.ProcessString(L"\x1b]9;9;\"C:\\parent;child\"\x1b\\");
+    VERIFY_ARE_EQUAL(term.GetWorkingDirectory(), L"C:\\parent;child");
+    VERIFY_ARE_EQUAL(2, workingDirectoryChanges);
 
     stateMachine.ProcessString(L"\x1b]9;9;\"C:\\Program Files\"\x1b\\");
     VERIFY_ARE_EQUAL(term.GetWorkingDirectory(), L"C:\\Program Files");

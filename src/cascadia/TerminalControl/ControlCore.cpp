@@ -119,6 +119,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         auto pfnTitleChanged = [this](auto&& PH1) { _terminalTitleChanged(std::forward<decltype(PH1)>(PH1)); };
         _terminal->SetTitleChangedCallback(pfnTitleChanged);
+        // Terminal tabs derive their display title from the working directory.
+        _terminal->SetWorkingDirectoryChangedCallback([this] { _terminalTitleChanged(_terminal->GetConsoleTitle()); });
 
         auto pfnScrollPositionChanged = [this](auto&& PH1, auto&& PH2, auto&& PH3) { _terminalScrollPositionChanged(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2), std::forward<decltype(PH3)>(PH3)); };
         _terminal->SetScrollPositionChangedCallback(pfnScrollPositionChanged);

@@ -38,6 +38,9 @@ New-Item -ItemType Directory -Path $tempDir | Out-Null
 $terminalDump = Join-Path $tempDir "terminal.pri.xml"
 
 & $MakePriPath dump /if (Join-Path $TerminalRoot "resources.pri") /of $terminalDump /dt detailed
+If ($LASTEXITCODE -ne 0) {
+    Throw "MakePri failed to read the terminal resource index (exit code $LASTEXITCODE)"
+}
 
 Write-Verbose "Removing Microsoft.UI.Xaml node from Terminal to prevent a collision with XAML"
 $terminalXMLDocument = [xml](Get-Content $terminalDump)

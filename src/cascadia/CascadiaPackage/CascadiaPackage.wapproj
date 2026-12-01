@@ -194,4 +194,14 @@
   <Import Project="$(OpenConsoleDir)src\common.nugetversions.targets" />
 
   <Import Project="$(SolutionDir)build\rules\CollectWildcardResources.targets" />
+
+  <PropertyGroup>
+    <BuildPortableTerminal Condition="'$(BuildPortableTerminal)' == '' and '$(Configuration)' == 'Release' and '$(WindowsTerminalOfficialBuild)' != 'true'">true</BuildPortableTerminal>
+  </PropertyGroup>
+  <Target Name="BuildPortableTerminal" AfterTargets="Build" Condition="'$(BuildPortableTerminal)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_PortableMakeAppxArgs Condition="Exists('$(WindowsSDKVersionedBinRoot)\x64\makeappx.exe')">-MakeAppxPath &quot;$(WindowsSDKVersionedBinRoot)\x64\makeappx.exe&quot;</_PortableMakeAppxArgs>
+    </PropertyGroup>
+    <Exec Command="pwsh.exe -NoProfile -File &quot;$(OpenConsoleDir)build\scripts\New-UnpackagedTerminalDistribution.ps1&quot; -TerminalRecipe &quot;$(AppxPackageRecipe)&quot; -Destination &quot;$(OpenConsoleDir)artifacts&quot; $(_PortableMakeAppxArgs)" />
+  </Target>
 </Project>
