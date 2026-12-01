@@ -37,3 +37,38 @@ For UI- and larger changes, it is typically required to test the application in 
 
 Read this policy before acting. If the requested work is prohibited, STOP.
 Explain the restriction to the requester. Attempting a workaround is considered a deception.
+
+## 注意事项
+
+- 如果你有任何不确定的地方，先询问我，不要自作主张。
+
+## 语言表达规范（ASD-STE100）
+
+所有回答和技术文档遵循 ASD-STE100 核心写作原则，并适配中文和英文表达。
+
+- 使用简单、准确、常见的词汇，保留必要的专业术语。
+
+- 同一概念使用同一术语，避免歧义和模糊指代。
+
+- 使用短句和主动语态，明确主体、动作和对象。
+
+- 每个句子只表达一个核心观点，每个操作步骤只描述一个主要动作。
+
+- 先给结论，再说明原因和必要细节。
+
+- 按逻辑顺序说明原理，按执行顺序描述操作。
+
+- 使用具体、可验证的描述，明确区分事实、推测和建议。
+
+- 避免空话、套话、重复内容、复杂句式、术语堆砌和不必要的修饰。
+
+- 简单问题直接回答，复杂问题按需展开，不机械套用固定格式。
+
+- 使用自然、易懂的语言，不得为了简洁而省略关键条件、限制和风险。
+
+输出前检查准确性、清晰度、术语一致性和内容冗余。
+
+优先级：准确性 > 清晰度 > 简洁性。
+
+不强制遵循 ASD-STE100 的英文受控词典及字数限制。
+
