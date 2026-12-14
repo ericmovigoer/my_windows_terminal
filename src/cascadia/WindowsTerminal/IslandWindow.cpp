@@ -598,8 +598,10 @@ void IslandWindow::_OnGetMinMaxInfo(const WPARAM /*wParam*/, const LPARAM lParam
     }
     case WM_CLOSE:
     {
-        // Minimizing sends WM_SIZE and hides the window in the notification area.
+        // Minimize first so WM_SIZE(SIZE_MINIMIZED) notifies listeners and
+        // SummonWindow restores via the IsIconic path, then hide from taskbar.
         ShowWindow(GetHandle(), SW_MINIMIZE);
+        HideWindow();
         return 0;
     }
     case WM_MOUSEHWHEEL:

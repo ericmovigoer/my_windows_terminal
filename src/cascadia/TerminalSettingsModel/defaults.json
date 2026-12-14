@@ -30,7 +30,7 @@
     "disableAnimations": false,
     "startupActions": "",
     "focusFollowMouse": false,
-    "minimizeToNotificationArea": true,
+    "minimizeToNotificationArea": false,
     "alwaysShowNotificationIcon": true,
 
     "profiles":
