@@ -47,7 +47,10 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     X(FileSource::Shared, bool, SSHFolderGenerated, "sshFolderGenerated", false)                                                                                          \
     X(FileSource::Shared, Windows::Foundation::Collections::IVector<hstring>, SidebarFolders, "sidebarFolders")                                                           \
     X(FileSource::Shared, bool, SidebarOpen, "sidebarOpen", false)                                                                                                        \
-    X(FileSource::Shared, double, SidebarWidth, "sidebarWidth", 220.0)
+    X(FileSource::Shared, double, SidebarWidth, "sidebarWidth", 220.0)                                                                                                    \
+    X(FileSource::Shared, double, SidebarTreeHeight, "sidebarTreeHeight", 300.0)                                                                                          \
+    X(FileSource::Shared, double, SidebarFontSize, "sidebarFontSize", 13.0)                                                                                               \
+    X(FileSource::Shared, winrt::hstring, SidebarFontFamily, "sidebarFontFamily")
 
     struct WindowLayout : WindowLayoutT<WindowLayout>
     {

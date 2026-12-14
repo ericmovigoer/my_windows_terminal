@@ -126,6 +126,8 @@
     <ClInclude Include="FolderSidebarControl.h">
       <DependentUpon>FolderSidebarControl.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="FileTreeOperations.h" />
+    <ClInclude Include="DirectoryWatcher.h" />
     <ClInclude Include="TabHeaderControl.h">
       <DependentUpon>TabHeaderControl.xaml</DependentUpon>
     </ClInclude>
@@ -240,6 +242,8 @@
     <ClCompile Include="FolderSidebarControl.cpp">
       <DependentUpon>FolderSidebarControl.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="FileTreeOperations.cpp" />
+    <ClCompile Include="DirectoryWatcher.cpp" />
     <ClCompile Include="TabHeaderControl.cpp">
       <DependentUpon>TabHeaderControl.xaml</DependentUpon>
     </ClCompile>

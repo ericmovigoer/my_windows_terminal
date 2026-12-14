@@ -2363,6 +2363,7 @@ namespace winrt::TerminalApp::implementation
         Media::SolidColorBrush selectedTabBrush{};
         Media::SolidColorBrush deselectedTabBrush{};
         Media::SolidColorBrush fontBrush{};
+        Media::SolidColorBrush selectedFontBrush{};
         Media::SolidColorBrush deselectedFontBrush{};
         Media::SolidColorBrush secondaryFontBrush{};
         Media::SolidColorBrush hoverTabBrush{};
@@ -2409,6 +2410,8 @@ namespace winrt::TerminalApp::implementation
             secondaryFontColor.A = 0xC5;
             secondaryFontBrush.Color(secondaryFontColor);
         }
+
+        selectedFontBrush.Color(winrt::Windows::UI::Color{ .A = 0xFF, .R = 0x00, .G = 0xFF, .B = 0x00 });
 
         selectedTabBrush.Color(color);
 
@@ -2493,7 +2496,7 @@ namespace winrt::TerminalApp::implementation
 
             // TabViewItem.Foreground (aka text)
             currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderForeground"), deselectedFontBrush);
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderForegroundSelected"), fontBrush);
+            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderForegroundSelected"), selectedFontBrush);
             currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderForegroundPointerOver"), isHighContrast ? selectedTabBrush : fontBrush);
             currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderForegroundPressed"), fontBrush);
 

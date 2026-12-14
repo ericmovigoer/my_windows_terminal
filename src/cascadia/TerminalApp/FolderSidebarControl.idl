@@ -9,6 +9,38 @@ namespace TerminalApp
         String DisplayName { get; };
         String FullPath { get; };
         Boolean IsActive;
+        Double ItemFontSize;
+        Windows.UI.Xaml.Media.FontFamily ItemFontFamily;
+    }
+
+    [default_interface] runtimeclass FileTreeItem : Windows.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        FileTreeItem(String displayName, String fullPath, Boolean isDirectory, Boolean isHidden, Int32 depth);
+        String DisplayName { get; };
+        String FullPath { get; };
+        Boolean IsDirectory { get; };
+        Boolean IsHidden { get; };
+        Int32 Depth { get; };
+
+        Boolean IsExpanded;
+        Boolean IsCut;
+        Double ItemFontSize;
+        Windows.UI.Xaml.Media.FontFamily ItemFontFamily;
+
+        Windows.UI.Xaml.Thickness IndentMargin { get; };
+        Double ItemOpacity { get; };
+        String ChevronGlyph { get; };
+        Windows.UI.Xaml.Visibility ChevronVisibility { get; };
+        String IconGlyph { get; };
+        Double ChevronFontSize { get; };
+    }
+
+    [default_interface] runtimeclass SidebarFontOption
+    {
+        SidebarFontOption(String displayName, String familyName, Windows.UI.Xaml.Media.FontFamily previewFontFamily);
+        String DisplayName { get; };
+        String FamilyName { get; };
+        Windows.UI.Xaml.Media.FontFamily PreviewFontFamily { get; };
     }
 
     [default_interface] runtimeclass FolderSidebarControl : Windows.UI.Xaml.Controls.UserControl,
@@ -18,12 +50,29 @@ namespace TerminalApp
 
         Boolean IsSidebarOpen;
         Double SidebarWidth;
+        Double TreeHeight;
+        Double SidebarFontSize;
+        String SidebarFontFamily;
+        UInt64 OwningHwnd;
         String ActiveFolderPath;
+
+        String ActiveFolderDisplayName { get; };
+        Boolean HasActiveFolder { get; };
+        Boolean IsFileTreeEmpty { get; };
+        String EmptyTreeMessage { get; };
+        String FontSizeLabel { get; };
+        Windows.UI.Xaml.Media.FontFamily ResolvedFontFamily { get; };
+
         Windows.Foundation.Collections.IObservableVector<FolderSidebarItem> Folders { get; };
+        Windows.Foundation.Collections.IObservableVector<FileTreeItem> FileTreeItems { get; };
+        Windows.Foundation.Collections.IObservableVector<SidebarFontOption> FontOptions { get; };
 
         event Windows.Foundation.TypedEventHandler<FolderSidebarControl, Object> ToggleRequested;
         event Windows.Foundation.TypedEventHandler<FolderSidebarControl, String> FolderActivated;
         event Windows.Foundation.TypedEventHandler<FolderSidebarControl, String> FolderDeleteRequested;
         event Windows.Foundation.TypedEventHandler<FolderSidebarControl, Double> WidthChangeCompleted;
+        event Windows.Foundation.TypedEventHandler<FolderSidebarControl, Double> TreeHeightChangeCompleted;
+        event Windows.Foundation.TypedEventHandler<FolderSidebarControl, Double> FontSizeChanged;
+        event Windows.Foundation.TypedEventHandler<FolderSidebarControl, String> FontFamilyChanged;
     }
 }

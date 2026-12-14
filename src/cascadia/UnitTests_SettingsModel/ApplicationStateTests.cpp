@@ -143,6 +143,9 @@ namespace SettingsModelUnitTests
         auto state = _make();
         VERIFY_IS_FALSE(state->SidebarOpen());
         VERIFY_ARE_EQUAL(220.0, state->SidebarWidth());
+        VERIFY_ARE_EQUAL(300.0, state->SidebarTreeHeight());
+        VERIFY_ARE_EQUAL(13.0, state->SidebarFontSize());
+        VERIFY_ARE_EQUAL(winrt::hstring{}, state->SidebarFontFamily());
         const auto folders = state->SidebarFolders();
         VERIFY_IS_TRUE(!folders || folders.Size() == 0);
     }
@@ -154,6 +157,9 @@ namespace SettingsModelUnitTests
             auto state = winrt::make_self<implementation::ApplicationState>(root);
             state->SidebarOpen(true);
             state->SidebarWidth(280.0);
+            state->SidebarTreeHeight(360.0);
+            state->SidebarFontSize(15.0);
+            state->SidebarFontFamily(L"Consolas");
 
             auto folders = winrt::single_threaded_vector<winrt::hstring>();
             folders.Append(L"C:\\Users\\tc\\dev");
@@ -165,6 +171,9 @@ namespace SettingsModelUnitTests
         auto reloaded = winrt::make_self<implementation::ApplicationState>(root);
         VERIFY_IS_TRUE(reloaded->SidebarOpen());
         VERIFY_ARE_EQUAL(280.0, reloaded->SidebarWidth());
+        VERIFY_ARE_EQUAL(360.0, reloaded->SidebarTreeHeight());
+        VERIFY_ARE_EQUAL(15.0, reloaded->SidebarFontSize());
+        VERIFY_ARE_EQUAL(winrt::hstring{ L"Consolas" }, reloaded->SidebarFontFamily());
 
         const auto folders = reloaded->SidebarFolders();
         VERIFY_IS_NOT_NULL(folders);

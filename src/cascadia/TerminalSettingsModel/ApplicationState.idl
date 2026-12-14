@@ -49,5 +49,8 @@ namespace Microsoft.Terminal.Settings.Model
         Windows.Foundation.Collections.IVector<String> SidebarFolders;
         Boolean SidebarOpen;
         Double SidebarWidth;
+        Double SidebarTreeHeight;
+        Double SidebarFontSize;
+        String SidebarFontFamily;
     }
 }

@@ -646,6 +646,9 @@ namespace winrt::TerminalApp::implementation
         void _handleSidebarFolderActivated(const winrt::hstring& fullPath);
         void _handleSidebarFolderDeleteRequested(const winrt::hstring& fullPath);
         void _handleSidebarWidthChangeCompleted(double newWidth);
+        void _handleSidebarTreeHeightChangeCompleted(double newHeight);
+        void _handleSidebarFontSizeChanged(double newFontSize);
+        void _handleSidebarFontFamilyChanged(const winrt::hstring& newFontFamily);
 
         void _SendDesktopNotification(const winrt::hstring& tabTitle, const winrt::hstring& body, const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::IPaneContent& content);
 

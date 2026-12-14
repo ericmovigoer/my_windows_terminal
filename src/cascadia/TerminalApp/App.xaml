@@ -195,6 +195,9 @@
 
                             <SolidColorBrush x:Key="BroadcastPaneBorderColor"
                                              Color="{StaticResource SystemAccentColorDark2}" />
+
+                            <SolidColorBrush x:Key="TabViewItemHeaderForegroundSelected"
+                                             Color="#FF00FF00" />
                         </ResourceDictionary>
 
                         <ResourceDictionary x:Key="Light">
@@ -214,6 +217,9 @@
 
                             <SolidColorBrush x:Key="BroadcastPaneBorderColor"
                                              Color="{StaticResource SystemAccentColorLight2}" />
+
+                            <SolidColorBrush x:Key="TabViewItemHeaderForegroundSelected"
+                                             Color="#FF00FF00" />
                         </ResourceDictionary>
 
                         <ResourceDictionary x:Key="HighContrast">
@@ -237,6 +243,9 @@
 
                             <SolidColorBrush x:Key="BroadcastPaneBorderColor"
                                              Color="{StaticResource SystemColorHighlightColor}" />
+
+                            <SolidColorBrush x:Key="TabViewItemHeaderForegroundSelected"
+                                             Color="#FF00FF00" />
                         </ResourceDictionary>
 
                     </ResourceDictionary.ThemeDictionaries>

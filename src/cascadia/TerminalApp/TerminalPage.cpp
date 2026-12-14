@@ -264,6 +264,10 @@ namespace winrt::TerminalApp::implementation
         }
 
         _hostingHwnd = hwnd;
+        if (_sidebarControl)
+        {
+            _sidebarControl->OwningHwnd(reinterpret_cast<uint64_t>(hwnd));
+        }
         return S_OK;
     }
 
@@ -6072,6 +6076,28 @@ namespace winrt::TerminalApp::implementation
                 page->_handleSidebarWidthChangeCompleted(newWidth);
             }
         });
+        _sidebarControl->TreeHeightChangeCompleted([weakThis{ get_weak() }](auto&&, double newHeight) {
+            if (const auto page{ weakThis.get() })
+            {
+                page->_handleSidebarTreeHeightChangeCompleted(newHeight);
+            }
+        });
+        _sidebarControl->FontSizeChanged([weakThis{ get_weak() }](auto&&, double newFontSize) {
+            if (const auto page{ weakThis.get() })
+            {
+                page->_handleSidebarFontSizeChanged(newFontSize);
+            }
+        });
+        _sidebarControl->FontFamilyChanged([weakThis{ get_weak() }](auto&&, const winrt::hstring& newFontFamily) {
+            if (const auto page{ weakThis.get() })
+            {
+                page->_handleSidebarFontFamilyChanged(newFontFamily);
+            }
+        });
+        if (_hostingHwnd.has_value())
+        {
+            _sidebarControl->OwningHwnd(reinterpret_cast<uint64_t>(*_hostingHwnd));
+        }
     }
 
     void TerminalPage::_loadSidebarState()
@@ -6087,6 +6113,14 @@ namespace winrt::TerminalApp::implementation
             state.SidebarWidth(),
             implementation::FolderSidebarControl::MinSidebarWidth,
             implementation::FolderSidebarControl::MaxSidebarWidth);
+        const double treeHeight = std::max(
+            state.SidebarTreeHeight(),
+            implementation::FolderSidebarControl::MinTreeHeight);
+        const double fontSize = std::clamp(
+            state.SidebarFontSize(),
+            implementation::FolderSidebarControl::MinSidebarFontSize,
+            implementation::FolderSidebarControl::MaxSidebarFontSize);
+        const auto fontFamily = state.SidebarFontFamily();
 
         const auto folders = _sidebarControl->Folders();
         folders.Clear();
@@ -6120,6 +6154,9 @@ namespace winrt::TerminalApp::implementation
         }
 
         _sidebarControl->SidebarWidth(width);
+        _sidebarControl->TreeHeight(treeHeight);
+        _sidebarControl->SidebarFontSize(fontSize);
+        _sidebarControl->SidebarFontFamily(fontFamily);
         _sidebarControl->IsSidebarOpen(isOpen);
         _tabRow.ShowSidebarToggleButton(!isOpen);
     }
@@ -6267,5 +6304,25 @@ namespace winrt::TerminalApp::implementation
             implementation::FolderSidebarControl::MinSidebarWidth,
             implementation::FolderSidebarControl::MaxSidebarWidth);
         ApplicationState::SharedInstance().SidebarWidth(clamped);
+    }
+
+    void TerminalPage::_handleSidebarTreeHeightChangeCompleted(const double newHeight)
+    {
+        const auto clamped = std::max(newHeight, implementation::FolderSidebarControl::MinTreeHeight);
+        ApplicationState::SharedInstance().SidebarTreeHeight(clamped);
+    }
+
+    void TerminalPage::_handleSidebarFontSizeChanged(const double newFontSize)
+    {
+        const auto clamped = std::clamp(
+            newFontSize,
+            implementation::FolderSidebarControl::MinSidebarFontSize,
+            implementation::FolderSidebarControl::MaxSidebarFontSize);
+        ApplicationState::SharedInstance().SidebarFontSize(clamped);
+    }
+
+    void TerminalPage::_handleSidebarFontFamilyChanged(const winrt::hstring& newFontFamily)
+    {
+        ApplicationState::SharedInstance().SidebarFontFamily(newFontFamily);
     }
 }

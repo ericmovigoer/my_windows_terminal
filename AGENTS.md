@@ -1,5 +1,9 @@
 # AI Usage Policy
 
+## 编译
+
+使用本机的 VS2022 进行编译。生成的可执行文件放在 artifacts/MyWindowsTerminal-x64 目录下。
+
 ## Responsibility and enforcement
 
 These rules apply to all public contributions and interactions, no matter how they're done.
