@@ -195,6 +195,7 @@ namespace winrt::TerminalApp::implementation
             winrt::Microsoft::Terminal::Control::TermControl::StringSent_revoker StringSent;
 
             winrt::TerminalApp::TerminalPaneContent::RestartTerminalRequested_revoker RestartTerminalRequested;
+            winrt::TerminalApp::TerminalPaneContent::AgentBusyChanged_revoker AgentBusyChanged;
         };
         std::unordered_map<uint32_t, ContentEventTokens> _contentEvents;
 
@@ -233,7 +234,8 @@ namespace winrt::TerminalApp::implementation
 
         void _RecalculateAndApplyReadOnly();
 
-        void _UpdateProgressState();
+        bool _IsAnyPaneAgentBusy() const;
+        void _UpdateProgressState(const bool notifyTaskbar = true);
 
         void _UpdateConnectionClosedState();
         void _RestartActivePaneConnection();

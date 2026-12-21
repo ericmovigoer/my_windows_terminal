@@ -25,6 +25,16 @@ Author(s):
 
 namespace Microsoft::Console::VirtualTerminal
 {
+    enum class ProgramStatusState : uint8_t
+    {
+        Clear = 0,
+        Idle,
+        Working,
+        Blocked,
+        Done,
+        Error,
+    };
+
     class ITerminalApi
     {
         using RenderSettings = Microsoft::Console::Render::RenderSettings;
@@ -94,5 +104,7 @@ namespace Microsoft::Console::VirtualTerminal
         virtual void SearchMissingCommand(const std::wstring_view command) = 0;
 
         virtual void ShowNotification(const std::wstring_view title, const std::wstring_view body) = 0;
+
+        virtual void SetProgramStatus(const ProgramStatusState state, const std::wstring_view id) noexcept = 0;
     };
 }

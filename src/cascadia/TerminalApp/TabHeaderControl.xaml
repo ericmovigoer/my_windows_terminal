@@ -14,6 +14,25 @@
              MinHeight="16"
              mc:Ignorable="d">
 
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AgentSpinnerForegroundBrush"
+                                     Color="{StaticResource SystemAccentColorLight2}" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="AgentSpinnerForegroundBrush"
+                                     Color="{StaticResource SystemAccentColorDark1}" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <StaticResource x:Key="AgentSpinnerForegroundBrush"
+                                    ResourceKey="SystemColorHighlightColorBrush" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
     <StackPanel x:Name="HeaderStackPanel"
                 Orientation="Horizontal">
         <mux:ProgressRing x:Name="HeaderProgressRing"
@@ -22,10 +41,87 @@
                           MinWidth="0"
                           MinHeight="0"
                           Margin="3,0,8,0"
-                          IsActive="{x:Bind TabStatus.IsProgressRingActive, Mode=OneWay}"
+                          IsActive="False"
                           IsIndeterminate="{x:Bind TabStatus.IsProgressRingIndeterminate, Mode=OneWay}"
-                          Visibility="{x:Bind TabStatus.IsProgressRingActive, Mode=OneWay}"
+                          Visibility="Collapsed"
                           Value="{x:Bind TabStatus.ProgressValue, Mode=OneWay}" />
+        <Grid x:Name="AgentSpinner"
+              Width="16"
+              Height="16"
+              Margin="2,0,8,0"
+              VerticalAlignment="Center"
+              RenderTransformOrigin="0.5,0.5"
+              Visibility="Collapsed">
+            <Grid.Resources>
+                <Storyboard x:Name="AgentSpinnerStoryboard"
+                            RepeatBehavior="Forever">
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="AgentSpinnerRotate"
+                                                   Storyboard.TargetProperty="Angle">
+                        <LinearDoubleKeyFrame KeyTime="0:0:0"
+                                              Value="0" />
+                        <SplineDoubleKeyFrame KeySpline="0.35,0.0,0.2,1.0"
+                                              KeyTime="0:0:0.42"
+                                              Value="220" />
+                        <SplineDoubleKeyFrame KeySpline="0.35,0.0,0.2,1.0"
+                                              KeyTime="0:0:0.85"
+                                              Value="360" />
+                    </DoubleAnimationUsingKeyFrames>
+                    <DoubleAnimation AutoReverse="True"
+                                     Duration="0:0:0.425"
+                                     From="0.16"
+                                     Storyboard.TargetName="AgentSpinnerTrack"
+                                     Storyboard.TargetProperty="Opacity"
+                                     To="0.42" />
+                </Storyboard>
+            </Grid.Resources>
+            <Ellipse x:Name="AgentSpinnerTrack"
+                     Width="15.2"
+                     Height="15.2"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     Opacity="0.24"
+                     Stroke="{ThemeResource AgentSpinnerForegroundBrush}"
+                     StrokeThickness="2.8" />
+            <Canvas Width="16"
+                    Height="16"
+                    RenderTransformOrigin="0.5,0.5">
+                <Canvas.RenderTransform>
+                    <RotateTransform x:Name="AgentSpinnerRotate" />
+                </Canvas.RenderTransform>
+                <!--  Trailing arc (150 deg, 7 o'clock to 12 o'clock)  -->
+                <Path Opacity="0.48"
+                      Stroke="{ThemeResource AgentSpinnerForegroundBrush}"
+                      StrokeEndLineCap="Round"
+                      StrokeStartLineCap="Round"
+                      StrokeThickness="2.8">
+                    <Path.Data>
+                        <PathGeometry>
+                            <PathFigure StartPoint="4.9,13.37">
+                                <ArcSegment Point="8,1.8"
+                                            Size="6.2,6.2"
+                                            SweepDirection="Clockwise" />
+                            </PathFigure>
+                        </PathGeometry>
+                    </Path.Data>
+                </Path>
+                <!--  Bold head arc (120 deg, 12 o'clock to 4 o'clock)  -->
+                <Path x:Name="AgentSpinnerArc"
+                      Stroke="{ThemeResource AgentSpinnerForegroundBrush}"
+                      StrokeEndLineCap="Round"
+                      StrokeStartLineCap="Round"
+                      StrokeThickness="3.2">
+                    <Path.Data>
+                        <PathGeometry>
+                            <PathFigure StartPoint="8,1.8">
+                                <ArcSegment Point="13.37,11.1"
+                                            Size="6.2,6.2"
+                                            SweepDirection="Clockwise" />
+                            </PathFigure>
+                        </PathGeometry>
+                    </Path.Data>
+                </Path>
+            </Canvas>
+        </Grid>
         <FontIcon x:Name="HeaderBellIndicator"
                   Margin="0,0,8,0"
                   FontFamily="{ThemeResource SymbolThemeFontFamily}"

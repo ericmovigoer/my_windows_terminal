@@ -165,6 +165,10 @@ namespace Microsoft::Console::VirtualTerminal
 
         void DoUrxvtAction(const std::wstring_view string) override;
 
+        void DoProgramStatusAction(const std::wstring_view string) override;
+
+        void DoSessionStatusAction(const std::wstring_view string) override;
+
         StringHandler DefineSixelImage(const VTInt macroParameter,
                                        const DispatchTypes::SixelBackground backgroundSelect,
                                        const VTParameter backgroundColor) override; // SIXEL

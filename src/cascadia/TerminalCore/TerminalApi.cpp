@@ -86,9 +86,26 @@ void Terminal::WarningBell()
     _pfnWarningBell();
 }
 
+static constexpr std::wstring_view TitleSpinnerFrames{ L"\u280B\u2819\u2839\u2838\u283C\u2834\u2826\u2827\u2807\u280F" }; // ⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏
+
+static bool _HasLeadingTitleSpinner(const std::wstring_view title) noexcept
+{
+    const auto firstNonSpace = title.find_first_not_of(L" \t");
+    if (firstNonSpace == std::wstring_view::npos)
+    {
+        return false;
+    }
+    return TitleSpinnerFrames.find(title[firstNonSpace]) != std::wstring_view::npos;
+}
+
 void Terminal::SetWindowTitle(const std::wstring_view title)
 {
     _assertLocked();
+    if (!_hasActiveProgramStatusProtocol)
+    {
+        _titleSpinnerBusy = _HasLeadingTitleSpinner(title);
+        _UpdateAgentBusyState();
+    }
     if (!_suppressApplicationTitle)
     {
         _title.reset();
@@ -402,6 +419,47 @@ void Terminal::ShowNotification(const std::wstring_view title, const std::wstrin
         _pfnShowNotification(title, body);
     }
 }
+
+void Terminal::SetProgramStatus(const ProgramStatusState state, const std::wstring_view id) noexcept
+try
+{
+    _assertLocked();
+
+    if (state == ProgramStatusState::Clear)
+    {
+        if (id.empty())
+        {
+            _programStatusRecords.clear();
+            _hasActiveProgramStatusProtocol = false;
+            _titleSpinnerBusy = false;
+        }
+        else
+        {
+            std::erase_if(_programStatusRecords, [id](const auto& entry) noexcept {
+                const auto& key = entry.first;
+                return key == id || (key.size() > id.size() && key.starts_with(id) && key[id.size()] == L'/');
+            });
+        }
+    }
+    else
+    {
+        _hasActiveProgramStatusProtocol = true;
+        _titleSpinnerBusy = false;
+
+        std::wstring key{ id };
+        if (const auto it = _programStatusRecords.find(key); it != _programStatusRecords.end())
+        {
+            it->second = state;
+        }
+        else if (_programStatusRecords.size() < MaxProgramStatusRecords)
+        {
+            _programStatusRecords.emplace(std::move(key), state);
+        }
+    }
+
+    _UpdateAgentBusyState();
+}
+CATCH_LOG()
 
 void Terminal::NotifyBufferRotation(const int delta)
 {

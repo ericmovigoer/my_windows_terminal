@@ -341,6 +341,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _revokers.TitleChanged = _core->TitleChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleTitleChanged });
         _revokers.TabColorChanged = _core->TabColorChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleTabColorChanged });
         _revokers.TaskbarProgressChanged = _core->TaskbarProgressChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleSetTaskbarProgress });
+        _revokers.AgentBusyChanged = _core->AgentBusyChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleAgentBusyChanged });
         _revokers.ConnectionStateChanged = _core->ConnectionStateChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleConnectionStateChanged });
         _revokers.ShowWindowChanged = _core->ShowWindowChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleShowWindowChanged });
         _revokers.CloseTerminalRequested = _core->CloseTerminalRequested(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleCloseTerminalRequested });
@@ -3269,6 +3270,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     const uint64_t TermControl::TaskbarProgress() const noexcept
     {
         return _core->TaskbarProgress();
+    }
+
+    bool TermControl::IsAgentBusy() const noexcept
+    {
+        return _core ? _core->IsAgentBusy() : false;
     }
 
     void TermControl::BellLightOn()

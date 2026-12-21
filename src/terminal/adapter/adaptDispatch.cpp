@@ -3912,6 +3912,125 @@ void AdaptDispatch::DoUrxvtAction(const std::wstring_view string)
 }
 
 // Method Description:
+// - OSC 7501 - Handles Program Status Protocol capability queries and state updates.
+// Arguments:
+// - string: "?" for capability query, or colon-separated key=value fields containing state and optional id.
+void AdaptDispatch::DoProgramStatusAction(const std::wstring_view string)
+{
+    if (string == L"?")
+    {
+        _ReturnOscResponse(L"7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth");
+        return;
+    }
+
+    auto hasState = false;
+    auto state = ProgramStatusState::Clear;
+    std::wstring_view id;
+
+    for (const auto& part : til::split_iterator{ string, L':' })
+    {
+        const auto eqPos = part.find(L'=');
+        if (eqPos == std::wstring_view::npos)
+        {
+            continue;
+        }
+
+        const auto key = part.substr(0, eqPos);
+        const auto value = part.substr(eqPos + 1);
+        if (til::equals_insensitive_ascii(key, L"state"))
+        {
+            if (til::equals_insensitive_ascii(value, L"working"))
+            {
+                state = ProgramStatusState::Working;
+            }
+            else if (til::equals_insensitive_ascii(value, L"blocked"))
+            {
+                state = ProgramStatusState::Blocked;
+            }
+            else if (til::equals_insensitive_ascii(value, L"idle"))
+            {
+                state = ProgramStatusState::Idle;
+            }
+            else if (til::equals_insensitive_ascii(value, L"done"))
+            {
+                state = ProgramStatusState::Done;
+            }
+            else if (til::equals_insensitive_ascii(value, L"error"))
+            {
+                state = ProgramStatusState::Error;
+            }
+            else if (til::equals_insensitive_ascii(value, L"clear"))
+            {
+                state = ProgramStatusState::Clear;
+            }
+            else
+            {
+                return;
+            }
+            hasState = true;
+        }
+        else if (til::equals_insensitive_ascii(key, L"id"))
+        {
+            id = value;
+        }
+    }
+
+    if (hasState)
+    {
+        _api.SetProgramStatus(state, id);
+    }
+}
+
+// Method Description:
+// - OSC 21337 - Handles Session Status Protocol updates.
+// Arguments:
+// - string: semicolon-separated key=value fields containing status.
+void AdaptDispatch::DoSessionStatusAction(const std::wstring_view string)
+{
+    static constexpr std::wstring_view osc21337Id{ L"__osc21337__" };
+
+    if (string.empty())
+    {
+        _api.SetProgramStatus(ProgramStatusState::Clear, osc21337Id);
+        return;
+    }
+
+    for (const auto& part : til::split_iterator{ string, L';' })
+    {
+        const auto eqPos = part.find(L'=');
+        if (eqPos == std::wstring_view::npos)
+        {
+            continue;
+        }
+
+        const auto key = part.substr(0, eqPos);
+        const auto value = part.substr(eqPos + 1);
+        if (!til::equals_insensitive_ascii(key, L"status"))
+        {
+            continue;
+        }
+
+        if (value.empty())
+        {
+            _api.SetProgramStatus(ProgramStatusState::Clear, osc21337Id);
+        }
+        else if (til::equals_insensitive_ascii(value, L"Working"))
+        {
+            _api.SetProgramStatus(ProgramStatusState::Working, osc21337Id);
+        }
+        else if (til::equals_insensitive_ascii(value, L"Waiting") || til::equals_insensitive_ascii(value, L"Blocked"))
+        {
+            _api.SetProgramStatus(ProgramStatusState::Blocked, osc21337Id);
+        }
+        else if (til::equals_insensitive_ascii(value, L"Idle") || til::equals_insensitive_ascii(value, L"Done"))
+        {
+            _api.SetProgramStatus(ProgramStatusState::Idle, osc21337Id);
+        }
+        return;
+    }
+}
+
+// Method Description:
 // - SIXEL - Defines an image transmitted in sixel format via the returned
 //   StringHandler function.
 // Arguments:

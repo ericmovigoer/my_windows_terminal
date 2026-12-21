@@ -94,6 +94,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 #pragma region ICoreState
         const uint64_t TaskbarState() const noexcept;
         const uint64_t TaskbarProgress() const noexcept;
+        bool IsAgentBusy() const noexcept;
 
         hstring Title();
         Windows::Foundation::IReference<winrt::Windows::UI::Color> TabColor() noexcept;
@@ -230,6 +231,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         BUBBLED_FORWARDED_TYPED_EVENT(TitleChanged,             IInspectable, Control::TitleChangedEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(TabColorChanged,          IInspectable, IInspectable);
         BUBBLED_FORWARDED_TYPED_EVENT(SetTaskbarProgress,       IInspectable, IInspectable);
+        BUBBLED_FORWARDED_TYPED_EVENT(AgentBusyChanged,         IInspectable, IInspectable);
         BUBBLED_FORWARDED_TYPED_EVENT(ConnectionStateChanged,   IInspectable, IInspectable);
         BUBBLED_FORWARDED_TYPED_EVENT(ShowWindowChanged,        IInspectable, Control::ShowWindowArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(CloseTerminalRequested,   IInspectable, IInspectable);
@@ -457,6 +459,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             til::event_revoker WriteToClipboard;
             til::event_revoker TabColorChanged;
             til::event_revoker TaskbarProgressChanged;
+            til::event_revoker AgentBusyChanged;
             til::event_revoker ConnectionStateChanged;
             til::event_revoker ShowWindowChanged;
             til::event_revoker CloseTerminalRequested;

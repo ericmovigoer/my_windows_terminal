@@ -76,6 +76,8 @@ public:
 
     void ShowNotification(std::wstring_view title, std::wstring_view body) override;
 
+    void SetProgramStatus(const ::Microsoft::Console::VirtualTerminal::ProgramStatusState state, const std::wstring_view id) noexcept override;
+
 private:
     Microsoft::Console::IIoProvider& _io;
 };

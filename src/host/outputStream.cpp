@@ -464,3 +464,8 @@ void ConhostInternalGetSet::ShowNotification(std::wstring_view /*title*/, std::w
 {
     // Not implemented for conhost.
 }
+
+void ConhostInternalGetSet::SetProgramStatus(const ProgramStatusState /*state*/, const std::wstring_view /*id*/) noexcept
+{
+    // Not implemented for conhost.
+}

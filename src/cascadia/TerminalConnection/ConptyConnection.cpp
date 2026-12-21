@@ -49,15 +49,20 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
 
         if (isShell(L"cmd", L"cmd.exe"))
         {
+            constexpr std::wstring_view clearProgramStatus{ L"$E]7501;state=clear$E\\" };
             constexpr std::wstring_view reportDirectory{ L"$E]9;9;$P$E\\" };
             auto& prompt = environment.as_map()[L"PROMPT"];
             if (prompt.empty())
             {
                 prompt = L"$P$G";
             }
-            if (!prompt.starts_with(reportDirectory))
+            if (prompt.find(reportDirectory) == std::wstring::npos)
             {
                 prompt.insert(0, reportDirectory);
+            }
+            if (prompt.find(clearProgramStatus) == std::wstring::npos)
+            {
+                prompt.insert(0, clearProgramStatus);
             }
         }
         else if (isShell(L"powershell", L"powershell.exe") || isShell(L"pwsh", L"pwsh.exe"))
@@ -90,6 +95,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             commandline.append(
                 LR"( -Command "$global:MyWindowsTerminalOriginalPrompt = $function:prompt; )"
                 LR"(function global:prompt { $text = & $global:MyWindowsTerminalOriginalPrompt; )"
+                LR"([Console]::Write(('{0}]7501;state=clear{0}\' -f [char]27)); )"
                 LR"($location = $ExecutionContext.SessionState.Path.CurrentLocation; )"
                 LR"(if ($location.Provider.Name -eq 'FileSystem') { )"
                 LR"([Console]::Write(('{0}]9;9;{1}{0}\' -f [char]27, $location.ProviderPath)) }; $text }")");
@@ -215,6 +221,12 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
                 // WSLENV.6: Prepend our additional environment variables to WSLENV.
                 wslEnv.insert(0, additionalWslEnv);
             }
+
+            // Enable structured local agent status reporting (OSC 7501 / OSC 21337)
+            // without overriding any value explicitly provided by the user.
+            auto& envMap = environment.as_map();
+            envMap.try_emplace(L"AGY_CLI_OSC7501", L"on");
+            envMap.try_emplace(L"HC_TERMINAL_ID", Utils::GuidToString(_sessionId));
         }
 
         _enableWorkingDirectoryReporting(cmdline, environment);

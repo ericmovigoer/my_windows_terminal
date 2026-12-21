@@ -128,6 +128,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         auto pfnTerminalTaskbarProgressChanged = [this] { _terminalTaskbarProgressChanged(); };
         _terminal->TaskbarProgressChangedCallback(pfnTerminalTaskbarProgressChanged);
 
+        auto pfnTerminalAgentBusyChanged = [this] { _terminalAgentBusyChanged(); };
+        _terminal->AgentBusyChangedCallback(pfnTerminalAgentBusyChanged);
+
         auto pfnShowWindowChanged = [this](auto&& PH1) { _terminalShowWindowChanged(std::forward<decltype(PH1)>(PH1)); };
         _terminal->SetShowWindowCallback(pfnShowWindowChanged);
 
@@ -1636,6 +1639,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return _terminal->GetTaskbarProgress();
     }
 
+    bool ControlCore::IsAgentBusy() const noexcept
+    {
+        if (_IsClosing() || !_terminal)
+        {
+            return false;
+        }
+        const auto lock = _terminal->LockForReading();
+        return _terminal->IsAgentBusy();
+    }
+
     int ControlCore::ScrollOffset()
     {
         const auto lock = _terminal->LockForReading();
@@ -1726,6 +1739,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void ControlCore::_terminalTaskbarProgressChanged()
     {
         TaskbarProgressChanged.raise(*this, nullptr);
+    }
+
+    void ControlCore::_terminalAgentBusyChanged()
+    {
+        AgentBusyChanged.raise(*this, nullptr);
     }
 
     void ControlCore::_terminalShowWindowChanged(bool showOrHide)

@@ -40,6 +40,7 @@ namespace winrt::TerminalApp::implementation
         _controlEvents._TitleChanged = _control.TitleChanged(winrt::auto_revoke, { get_weak(), &TerminalPaneContent::_controlTitleChanged });
         _controlEvents._TabColorChanged = _control.TabColorChanged(winrt::auto_revoke, { get_weak(), &TerminalPaneContent::_controlTabColorChanged });
         _controlEvents._SetTaskbarProgress = _control.SetTaskbarProgress(winrt::auto_revoke, { get_weak(), &TerminalPaneContent::_controlSetTaskbarProgress });
+        _controlEvents._AgentBusyChanged = _control.AgentBusyChanged(winrt::auto_revoke, { get_weak(), &TerminalPaneContent::_controlAgentBusyChanged });
         _controlEvents._ReadOnlyChanged = _control.ReadOnlyChanged(winrt::auto_revoke, { get_weak(), &TerminalPaneContent::_controlReadOnlyChanged });
         _controlEvents._FocusFollowMouseRequested = _control.FocusFollowMouseRequested(winrt::auto_revoke, { get_weak(), &TerminalPaneContent::_controlFocusFollowMouseRequested });
         _controlEvents._ShowNotification = _control.ShowNotification(winrt::auto_revoke, { get_weak(), &TerminalPaneContent::_controlShowNotification });
@@ -179,6 +180,18 @@ namespace winrt::TerminalApp::implementation
     {
         TaskbarProgressChanged.raise(*this, nullptr);
     }
+    bool TerminalPaneContent::IsAgentBusy() const noexcept
+    {
+        if (_connectionState >= ConnectionState::Closed || !_control)
+        {
+            return false;
+        }
+        return _control.IsAgentBusy();
+    }
+    void TerminalPaneContent::_controlAgentBusyChanged(const IInspectable&, const IInspectable&)
+    {
+        AgentBusyChanged.raise(*this, nullptr);
+    }
     void TerminalPaneContent::_controlReadOnlyChanged(const IInspectable&, const IInspectable&)
     {
         ReadOnlyChanged.raise(*this, nullptr);
@@ -218,6 +231,11 @@ namespace winrt::TerminalApp::implementation
         {
             // Pane doesn't care if the connection isn't entering a terminal state.
             co_return;
+        }
+
+        if (previousConnectionState < ConnectionState::Closed)
+        {
+            AgentBusyChanged.raise(*this, nullptr);
         }
 
         const auto weakThis = get_weak();

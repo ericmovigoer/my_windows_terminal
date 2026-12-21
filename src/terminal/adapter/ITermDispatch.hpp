@@ -164,6 +164,8 @@ public:
     virtual void DoWTAction(const std::wstring_view string) = 0;
 
     virtual void DoUrxvtAction(const std::wstring_view string) = 0;
+    virtual void DoProgramStatusAction(const std::wstring_view string) = 0;
+    virtual void DoSessionStatusAction(const std::wstring_view string) = 0;
 
     virtual StringHandler DefineSixelImage(const VTInt macroParameter,
                                            const DispatchTypes::SixelBackground backgroundSelect,

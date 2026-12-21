@@ -238,6 +238,11 @@ public:
         Log::Comment(L"ShowNotification MOCK called...");
     }
 
+    void SetProgramStatus(const ProgramStatusState /*state*/, const std::wstring_view /*id*/) noexcept override
+    {
+        Log::Comment(L"SetProgramStatus MOCK called...");
+    }
+
     void PrepData()
     {
         PrepData(CursorDirection::UP); // if called like this, the cursor direction doesn't matter.

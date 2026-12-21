@@ -14,7 +14,10 @@ namespace TerminalApp
 
         Microsoft.Terminal.Settings.Model.Profile GetProfile();
 
+        Boolean IsAgentBusy { get; };
+
         event Windows.Foundation.TypedEventHandler<TerminalPaneContent, Object> RestartTerminalRequested;
+        event Windows.Foundation.TypedEventHandler<TerminalPaneContent, Object> AgentBusyChanged;
     }
 
     [default_interface] runtimeclass FilteredTask : Windows.UI.Xaml.Data.INotifyPropertyChanged

@@ -912,6 +912,12 @@ bool OutputStateMachineEngine::ActionOscDispatch(const size_t parameter, const s
     case OscActionCodes::UrxvtAction:
         _dispatch->DoUrxvtAction(string);
         break;
+    case OscActionCodes::ProgramStatusAction:
+        _dispatch->DoProgramStatusAction(string);
+        break;
+    case OscActionCodes::SessionStatusAction:
+        _dispatch->DoSessionStatusAction(string);
+        break;
     default:
         _dispatch->UnknownSequence();
         break;

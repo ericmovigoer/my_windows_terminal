@@ -166,6 +166,7 @@ public:
     void SearchMissingCommand(const std::wstring_view command) override;
 
     void ShowNotification(const std::wstring_view title, const std::wstring_view body) override;
+    void SetProgramStatus(const ::Microsoft::Console::VirtualTerminal::ProgramStatusState state, const std::wstring_view id) noexcept override;
 
 #pragma endregion
 
@@ -232,6 +233,7 @@ public:
     void SetCopyToClipboardCallback(std::function<void(wil::zwstring_view)> pfn) noexcept;
     void SetScrollPositionChangedCallback(std::function<void(const int, const int, const int)> pfn) noexcept;
     void TaskbarProgressChangedCallback(std::function<void()> pfn) noexcept;
+    void AgentBusyChangedCallback(std::function<void()> pfn) noexcept;
     void SetShowWindowCallback(std::function<void(bool)> pfn) noexcept;
     void SetPlayMidiNoteCallback(std::function<void(const int, const int, const std::chrono::microseconds)> pfn) noexcept;
     void CompletionsChangedCallback(std::function<void(std::wstring_view, unsigned int)> pfn) noexcept;
@@ -249,6 +251,7 @@ public:
 
     const size_t GetTaskbarState() const noexcept;
     const size_t GetTaskbarProgress() const noexcept;
+    bool IsAgentBusy() const noexcept;
 
     void ColorSelection(const TextAttribute& attr, winrt::Microsoft::Terminal::Core::MatchMode matchMode);
     void PreviewText(std::wstring_view input);
@@ -342,6 +345,7 @@ private:
 
     std::function<void(const int, const int, const int)> _pfnScrollPositionChanged;
     std::function<void()> _pfnTaskbarProgressChanged;
+    std::function<void()> _pfnAgentBusyChanged;
     std::function<void(bool)> _pfnShowWindowChanged;
     std::function<void(const int, const int, const std::chrono::microseconds)> _pfnPlayMidiNote;
     std::function<void(std::wstring_view, unsigned int)> _pfnCompletionsChanged;
@@ -380,6 +384,12 @@ private:
 
     size_t _taskbarState = 0;
     size_t _taskbarProgress = 0;
+
+    static constexpr size_t MaxProgramStatusRecords{ 256 };
+    std::unordered_map<std::wstring, ::Microsoft::Console::VirtualTerminal::ProgramStatusState> _programStatusRecords;
+    bool _hasActiveProgramStatusProtocol{ false };
+    bool _titleSpinnerBusy{ false };
+    bool _isAgentBusy{ false };
 
     size_t _hyperlinkPatternId = 0;
 
@@ -469,6 +479,7 @@ private:
     til::CoordType _ScrollToPoints(const til::point coordStart, const til::point coordEnd);
 
     void _NotifyScrollEvent();
+    void _UpdateAgentBusyState() noexcept;
     bool _inAltBuffer() const noexcept;
     TextBuffer& _activeBuffer() const noexcept;
     void _updateUrlDetection();

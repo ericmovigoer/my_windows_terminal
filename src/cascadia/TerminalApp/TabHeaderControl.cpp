@@ -15,6 +15,33 @@ namespace winrt::TerminalApp::implementation
     {
         InitializeComponent();
 
+        _loadedRevoker = Loaded(winrt::auto_revoke, [weakThis = get_weak()](auto&&, auto&&) {
+            if (auto self = weakThis.get())
+            {
+                self->_isLoaded = true;
+                self->_UpdateProgressIndicators();
+            }
+        });
+        _unloadedRevoker = Unloaded(winrt::auto_revoke, [weakThis = get_weak()](auto&&, auto&&) {
+            if (auto self = weakThis.get())
+            {
+                self->_isLoaded = false;
+                self->_UpdateProgressIndicators();
+            }
+        });
+        PropertyChanged([weakThis = get_weak()](auto&&, const Windows::UI::Xaml::Data::PropertyChangedEventArgs& args) {
+            if (args.PropertyName() == L"TabStatus")
+            {
+                if (auto self = weakThis.get())
+                {
+                    self->_AttachTabStatusHandlers();
+                    self->_UpdateProgressIndicators();
+                }
+            }
+        });
+        _AttachTabStatusHandlers();
+        _UpdateProgressIndicators();
+
         // We'll only process the KeyUp event if we received an initial KeyDown event first.
         // Avoids issue immediately closing the tab rename when we see the enter KeyUp event that was
         // sent to the command palette to trigger the openTabRenamer action in the first place.
@@ -133,6 +160,54 @@ namespace winrt::TerminalApp::implementation
             HeaderRenamerTextBox().Visibility(Windows::UI::Xaml::Visibility::Collapsed);
             HeaderTextBlock().Visibility(Windows::UI::Xaml::Visibility::Visible);
             RenameEnded.raise(*this, nullptr);
+        }
+    }
+
+    void TabHeaderControl::_AttachTabStatusHandlers()
+    {
+        _tabStatusPropertyChangedRevoker.revoke();
+        if (const auto status = TabStatus())
+        {
+            _tabStatusPropertyChangedRevoker = status.PropertyChanged(
+                winrt::auto_revoke,
+                [weakThis = get_weak()](auto&&, const Windows::UI::Xaml::Data::PropertyChangedEventArgs& args) {
+                    const auto name = args.PropertyName();
+                    if (name == L"IsProgressRingActive" || name == L"IsProgressRingIndeterminate")
+                    {
+                        if (auto self = weakThis.get())
+                        {
+                            self->_UpdateProgressIndicators();
+                        }
+                    }
+                });
+        }
+    }
+
+    void TabHeaderControl::_UpdateProgressIndicators()
+    {
+        const auto status = TabStatus();
+        const bool isActive = status && status.IsProgressRingActive();
+        const bool isIndeterminate = status && status.IsProgressRingIndeterminate();
+        const bool showAgentSpinner = isActive && isIndeterminate;
+        const bool showDeterminateRing = isActive && !isIndeterminate;
+
+        HeaderProgressRing().IsActive(showDeterminateRing);
+        HeaderProgressRing().Visibility(showDeterminateRing ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed);
+
+        AgentSpinner().Visibility(showAgentSpinner ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed);
+
+        const bool shouldRun = showAgentSpinner && _isLoaded;
+        if (shouldRun != _isAgentSpinnerRunning)
+        {
+            if (shouldRun)
+            {
+                AgentSpinnerStoryboard().Begin();
+            }
+            else
+            {
+                AgentSpinnerStoryboard().Stop();
+            }
+            _isAgentSpinnerRunning = shouldRun;
         }
     }
 }

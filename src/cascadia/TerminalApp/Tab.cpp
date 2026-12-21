@@ -830,6 +830,10 @@ namespace winrt::TerminalApp::implementation
         {
             _UpdateActivePane(focus);
         }
+        else
+        {
+            _UpdateProgressState(false);
+        }
     }
 
     // Method Description:
@@ -1229,6 +1233,16 @@ namespace winrt::TerminalApp::implementation
         if (const auto& terminal{ content.try_as<TerminalApp::TerminalPaneContent>() })
         {
             events.RestartTerminalRequested = terminal.RestartTerminalRequested(winrt::auto_revoke, { get_weak(), &Tab::_bubbleRestartTerminalRequested });
+            events.AgentBusyChanged = terminal.AgentBusyChanged(
+                winrt::auto_revoke,
+                [dispatcher, weakThis](auto&&, auto&&) -> safe_void_coroutine {
+                    const auto weakThisCopy = weakThis;
+                    co_await wil::resume_foreground(dispatcher);
+                    if (const auto tab{ weakThisCopy.get() })
+                    {
+                        tab->_UpdateProgressState(false);
+                    }
+                });
         }
 
         events.NotificationRequested = content.NotificationRequested(
@@ -1279,6 +1293,27 @@ namespace winrt::TerminalApp::implementation
                                 *std::min_element(states.begin(), states.end(), TerminalApp::implementation::TaskbarState::ComparePriority);
     }
 
+    bool Tab::_IsAnyPaneAgentBusy() const
+    {
+        ASSERT_UI_THREAD();
+
+        if (!_rootPane)
+        {
+            return false;
+        }
+
+        return _rootPane->WalkTree([](const auto& pane) {
+            if (const auto content = pane->GetContent())
+            {
+                if (const auto termContent = content.try_as<TerminalApp::TerminalPaneContent>())
+                {
+                    return termContent.IsAgentBusy();
+                }
+            }
+            return false;
+        });
+    }
+
     // Method Description:
     // - This should be called on the UI thread. If you don't, then it might
     //   silently do nothing.
@@ -1289,10 +1324,10 @@ namespace winrt::TerminalApp::implementation
     //   then re-attaching this handler to the active control each time it
     //   changes.
     // Arguments:
-    // - <none>
+    // - notifyTaskbar: true to raise TaskbarProgressChanged (false for tab-only agent spinner updates).
     // Return Value:
     // - <none>
-    void Tab::_UpdateProgressState()
+    void Tab::_UpdateProgressState(const bool notifyTaskbar)
     {
         const auto state{ GetCombinedTaskbarState() };
 
@@ -1318,6 +1353,12 @@ namespace winrt::TerminalApp::implementation
             HideIcon(true);
             _tabStatus.IsProgressRingActive(true);
         }
+        else if (_IsAnyPaneAgentBusy())
+        {
+            _tabStatus.IsProgressRingIndeterminate(true);
+            HideIcon(true);
+            _tabStatus.IsProgressRingActive(true);
+        }
         else
         {
             // Show the tab icon
@@ -1325,8 +1366,11 @@ namespace winrt::TerminalApp::implementation
             _tabStatus.IsProgressRingActive(false);
         }
 
-        // fire an event signaling that our taskbar progress changed.
-        TaskbarProgressChanged.raise(nullptr, nullptr);
+        if (notifyTaskbar)
+        {
+            // fire an event signaling that our taskbar progress changed.
+            TaskbarProgressChanged.raise(nullptr, nullptr);
+        }
     }
 
     // Method Description:
@@ -1347,6 +1391,7 @@ namespace winrt::TerminalApp::implementation
             });
 
             _tabStatus.IsConnectionClosed(isClosed);
+            _UpdateProgressState(false);
         }
     }
 
@@ -1525,6 +1570,7 @@ namespace winrt::TerminalApp::implementation
                         }
                     }
                 }
+                tab->_UpdateProgressState(false);
             }
         });
 
@@ -1553,6 +1599,10 @@ namespace winrt::TerminalApp::implementation
                             tab->_mruPanes.erase(i);
                             break;
                         }
+                    }
+                    if (tab->_rootPane)
+                    {
+                        tab->_UpdateProgressState(false);
                     }
                 }
             }

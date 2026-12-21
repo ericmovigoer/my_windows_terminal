@@ -70,6 +70,10 @@ void Terminal::HardResetWithoutErase()
     _stateMachine->ResetState();
     auto& engine = reinterpret_cast<OutputStateMachineEngine&>(_stateMachine->Engine());
     engine.Dispatch().HardReset(false);
+    _programStatusRecords.clear();
+    _hasActiveProgramStatusProtocol = false;
+    _titleSpinnerBusy = false;
+    _UpdateAgentBusyState();
 }
 
 // Method Description:
@@ -1187,6 +1191,11 @@ void Microsoft::Terminal::Core::Terminal::TaskbarProgressChangedCallback(std::fu
     _pfnTaskbarProgressChanged.swap(pfn);
 }
 
+void Microsoft::Terminal::Core::Terminal::AgentBusyChangedCallback(std::function<void()> pfn) noexcept
+{
+    _pfnAgentBusyChanged.swap(pfn);
+}
+
 // Method Description:
 // - Propagates an incoming set window visibility call from the PTY up into our window control layers
 // Arguments:
@@ -1278,6 +1287,42 @@ const size_t Microsoft::Terminal::Core::Terminal::GetTaskbarProgress() const noe
 {
     return _taskbarProgress;
 }
+
+bool Microsoft::Terminal::Core::Terminal::IsAgentBusy() const noexcept
+{
+    return _isAgentBusy;
+}
+
+void Microsoft::Terminal::Core::Terminal::_UpdateAgentBusyState() noexcept
+try
+{
+    auto newBusy = false;
+    if (_hasActiveProgramStatusProtocol)
+    {
+        for (const auto& [id, state] : _programStatusRecords)
+        {
+            if (state == ProgramStatusState::Working)
+            {
+                newBusy = true;
+                break;
+            }
+        }
+    }
+    else
+    {
+        newBusy = _titleSpinnerBusy;
+    }
+
+    if (_isAgentBusy != newBusy)
+    {
+        _isAgentBusy = newBusy;
+        if (_pfnAgentBusyChanged)
+        {
+            _pfnAgentBusyChanged();
+        }
+    }
+}
+CATCH_LOG()
 
 void Microsoft::Terminal::Core::Terminal::CompletionsChangedCallback(std::function<void(std::wstring_view, unsigned int)> pfn) noexcept
 {

@@ -31,8 +31,16 @@ namespace winrt::TerminalApp::implementation
     private:
         bool _receivedKeyDown{ false };
         bool _renameCancelled{ false };
+        bool _isLoaded{ false };
+        bool _isAgentSpinnerRunning{ false };
+
+        winrt::Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _tabStatusPropertyChangedRevoker;
+        winrt::Windows::UI::Xaml::FrameworkElement::Loaded_revoker _loadedRevoker;
+        winrt::Windows::UI::Xaml::FrameworkElement::Unloaded_revoker _unloadedRevoker;
 
         void _CloseRenameBox();
+        void _AttachTabStatusHandlers();
+        void _UpdateProgressIndicators();
     };
 }
 

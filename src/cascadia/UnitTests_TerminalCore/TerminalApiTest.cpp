@@ -41,6 +41,9 @@ namespace TerminalCoreUnitTests
 
         TEST_METHOD(SetTaskbarProgress);
         TEST_METHOD(SetWorkingDirectory);
+        TEST_METHOD(AgentProgramStatusOsc7501);
+        TEST_METHOD(AgentSessionStatusOsc21337);
+        TEST_METHOD(AgentTitleSpinnerFallback);
         TEST_METHOD(CursorBlinkingChangesDisabled);
         TEST_METHOD(CursorBlinkingCompatibilityReload);
         TEST_METHOD(RepeatedAltBufferEntryKeepsLiveSize);
@@ -624,4 +627,155 @@ void TerminalCoreUnitTests::TerminalApiTest::SetWorkingDirectory()
 
     stateMachine.ProcessString(L"\x1b]9;9;D:\\中文\x1b\\");
     VERIFY_ARE_EQUAL(term.GetWorkingDirectory(), L"D:\\中文");
+}
+
+void TerminalCoreUnitTests::TerminalApiTest::AgentProgramStatusOsc7501()
+{
+    Terminal term{ Terminal::TestDummyMarker{} };
+    DummyRenderer renderer{ &term };
+    term.Create({ 100, 100 }, 0, renderer);
+
+    auto& stateMachine = *(term._stateMachine);
+    std::wstring response;
+    int busyChangedCount = 0;
+    term._pfnWriteInput = [&](const std::wstring_view value) { response = value; };
+    term.AgentBusyChangedCallback([&] { ++busyChangedCount; });
+
+    VERIFY_IS_FALSE(term.IsAgentBusy());
+
+    // Capability probe with BEL terminator.
+    stateMachine.ProcessString(L"\x1b]7501;?\x07");
+    VERIFY_ARE_EQUAL(L"\x1b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\x1b\\", response);
+    VERIFY_IS_FALSE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(0, busyChangedCount);
+
+    // Parent and multiple sub-agents running concurrently; edge-triggered callback fires once.
+    stateMachine.ProcessString(L"\x1b]7501;state=working:id=session\x1b\\");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(1, busyChangedCount);
+
+    stateMachine.ProcessString(L"\x1b]7501;state=working:id=session/sub1\x1b\\");
+    stateMachine.ProcessString(L"\x1b]7501;state=working:id=session/sub2\x1b\\");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(1, busyChangedCount);
+
+    // One sub-agent finishes while parent and sub2 keep working.
+    stateMachine.ProcessString(L"\x1b]7501;state=done:id=session/sub1\x1b\\");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(1, busyChangedCount);
+
+    // Parent completes while sub2 keeps working.
+    stateMachine.ProcessString(L"\x1b]7501;state=idle:id=session\x1b\\");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(1, busyChangedCount);
+
+    // All agents blocked/done -> not busy.
+    stateMachine.ProcessString(L"\x1b]7501;state=blocked:id=session/sub2:kind=permission\x1b\\");
+    VERIFY_IS_FALSE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(2, busyChangedCount);
+
+    // Resuming from blocked -> busy again.
+    stateMachine.ProcessString(L"\x1b]7501;state=working:id=session/sub2\x1b\\");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(3, busyChangedCount);
+
+    // Prefix clear removes "session" and "session/*" without touching "session2".
+    stateMachine.ProcessString(L"\x1b]7501;state=working:id=session2\x1b\\");
+    stateMachine.ProcessString(L"\x1b]7501;state=clear:id=session\x1b\\");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(3, busyChangedCount);
+
+    stateMachine.ProcessString(L"\x1b]7501;state=clear:id=session2\x1b\\");
+    VERIFY_IS_FALSE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(4, busyChangedCount);
+
+    // Root clear clears all records and hard reset also clears state.
+    stateMachine.ProcessString(L"\x1b]7501;state=working:id=root/a\x1b\\");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(5, busyChangedCount);
+
+    stateMachine.ProcessString(L"\x1b]7501;state=clear\x1b\\");
+    VERIFY_IS_FALSE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(6, busyChangedCount);
+
+    stateMachine.ProcessString(L"\x1b]7501;state=working\x1b\\");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    term.HardResetWithoutErase();
+    VERIFY_IS_FALSE(term.IsAgentBusy());
+}
+
+void TerminalCoreUnitTests::TerminalApiTest::AgentSessionStatusOsc21337()
+{
+    Terminal term{ Terminal::TestDummyMarker{} };
+    DummyRenderer renderer{ &term };
+    term.Create({ 100, 100 }, 0, renderer);
+
+    auto& stateMachine = *(term._stateMachine);
+    int busyChangedCount = 0;
+    term.AgentBusyChangedCallback([&] { ++busyChangedCount; });
+
+    stateMachine.ProcessString(L"\x1b]21337;status=Working\x1b\\");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(1, busyChangedCount);
+
+    stateMachine.ProcessString(L"\x1b]21337;status=Waiting\x1b\\");
+    VERIFY_IS_FALSE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(2, busyChangedCount);
+
+    stateMachine.ProcessString(L"\x1b]21337;status=Working\x1b\\");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(3, busyChangedCount);
+
+    stateMachine.ProcessString(L"\x1b]21337;status=Idle\x1b\\");
+    VERIFY_IS_FALSE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(4, busyChangedCount);
+
+    stateMachine.ProcessString(L"\x1b]21337;status=Working\x1b\\");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    stateMachine.ProcessString(L"\x1b]21337;status=\x1b\\");
+    VERIFY_IS_FALSE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(6, busyChangedCount);
+}
+
+void TerminalCoreUnitTests::TerminalApiTest::AgentTitleSpinnerFallback()
+{
+    Terminal term{ Terminal::TestDummyMarker{} };
+    DummyRenderer renderer{ &term };
+    term.Create({ 100, 100 }, 0, renderer);
+
+    auto& stateMachine = *(term._stateMachine);
+    int busyChangedCount = 0;
+    term.SetTitleChangedCallback([](std::wstring_view) {});
+    term.AgentBusyChangedCallback([&] { ++busyChangedCount; });
+
+    // Leading Braille spinner activates busy state when no structured protocol is active.
+    stateMachine.ProcessString(L"\x1b]2;\u280B Working\x07");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(1, busyChangedCount);
+
+    // Changing to a non-spinner title clears busy state.
+    stateMachine.ProcessString(L"\x1b]2;Done\x07");
+    VERIFY_IS_FALSE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(2, busyChangedCount);
+
+    // Leading whitespace before spinner still triggers fallback.
+    stateMachine.ProcessString(L"\x1b]0;  \u2819 Running task\x1b\\");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(3, busyChangedCount);
+
+    // Structured protocol overrides spinner fallback.
+    stateMachine.ProcessString(L"\x1b]7501;state=blocked\x1b\\");
+    VERIFY_IS_FALSE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(4, busyChangedCount);
+
+    // Spinner titles must remain ignored while structured protocol is active.
+    stateMachine.ProcessString(L"\x1b]2;\u2839 Still spinning\x07");
+    VERIFY_IS_FALSE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(4, busyChangedCount);
+
+    // Root clear disables structured protocol and re-enables title spinner fallback.
+    stateMachine.ProcessString(L"\x1b]7501;state=clear\x1b\\");
+    stateMachine.ProcessString(L"\x1b]2;\u2838 Fallback again\x07");
+    VERIFY_IS_TRUE(term.IsAgentBusy());
+    VERIFY_ARE_EQUAL(5, busyChangedCount);
 }

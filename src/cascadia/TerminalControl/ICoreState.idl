@@ -33,6 +33,7 @@ namespace Microsoft.Terminal.Control
         String Title { get; };
         UInt64 TaskbarState { get; };
         UInt64 TaskbarProgress { get; };
+        Boolean IsAgentBusy { get; };
 
         String WorkingDirectory { get; };
 
