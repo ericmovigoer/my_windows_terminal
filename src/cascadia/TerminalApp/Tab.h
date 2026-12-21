@@ -217,6 +217,7 @@ namespace winrt::TerminalApp::implementation
         void _BellIndicatorTimerTick(const Windows::Foundation::IInspectable& sender, const Windows::Foundation::IInspectable& e);
 
         void _UpdateHeaderControlMaxWidth(const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
+        void _UpdateHeaderControlFontSize(const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
 
         void _CreateContextMenu();
         winrt::hstring _CreateToolTipTitle();

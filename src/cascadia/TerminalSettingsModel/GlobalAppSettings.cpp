@@ -208,6 +208,18 @@ void GlobalAppSettings::LayerJson(const Json::Value& json, const OriginTag origi
     {
         this->InitialRows(std::clamp(this->InitialRows(), MINIMUM_VISIBLE_CELLS, 999));
     }
+    if (this->HasTabTitleFontSize())
+    {
+        const auto fontSize = this->TabTitleFontSize();
+        if (!std::isfinite(fontSize))
+        {
+            this->ClearTabTitleFontSize();
+        }
+        else
+        {
+            this->TabTitleFontSize(std::clamp(fontSize, 8.0, 32.0));
+        }
+    }
     LayerActionsFrom(json, origin, true);
 
     // No need to update _fixupsAppliedDuringLoad here.

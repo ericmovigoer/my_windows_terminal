@@ -112,6 +112,31 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         _WindowSettings.DisableAnimations(!value);
     }
 
+    double GlobalAppearanceViewModel::TabTitleFontSize() const
+    {
+        return _WindowSettings.TabTitleFontSize();
+    }
+
+    void GlobalAppearanceViewModel::TabTitleFontSize(double value)
+    {
+        if (!std::isfinite(value))
+        {
+            _NotifyChanges(L"TabTitleFontSize");
+            return;
+        }
+
+        const auto clamped = std::clamp(value, 8.0, 32.0);
+        if (_WindowSettings.TabTitleFontSize() != clamped)
+        {
+            _WindowSettings.TabTitleFontSize(clamped);
+            _NotifyChanges(L"TabTitleFontSize");
+        }
+        else if (clamped != value)
+        {
+            _NotifyChanges(L"TabTitleFontSize");
+        }
+    }
+
     void GlobalAppearanceViewModel::ShowTitlebarToggled(const winrt::Windows::Foundation::IInspectable& /* sender */, const RoutedEventArgs& /* args */)
     {
         // Set AlwaysShowTabs to true if ShowTabsInTitlebar was toggled OFF -> ON

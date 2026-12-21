@@ -29,6 +29,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         bool InvertedDisableAnimations();
         void InvertedDisableAnimations(bool value);
 
+        double TabTitleFontSize() const;
+        void TabTitleFontSize(double value);
+
         void ShowTitlebarToggled(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& args);
 
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, AlwaysShowTabs);

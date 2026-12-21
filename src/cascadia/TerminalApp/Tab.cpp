@@ -217,6 +217,21 @@ namespace winrt::TerminalApp::implementation
         CATCH_LOG()
     }
 
+    void Tab::_UpdateHeaderControlFontSize(const WindowSettings& windowSettings)
+    {
+        try
+        {
+            // Make sure to try/catch this, because the LocalTests won't be
+            // able to use this helper.
+            const auto fontSize = windowSettings.TabTitleFontSize();
+            if (std::isfinite(fontSize) && fontSize > 0.0)
+            {
+                _headerControl.TitleFontSize(fontSize);
+            }
+        }
+        CATCH_LOG()
+    }
+
     void Tab::SetDispatch(const winrt::TerminalApp::ShortcutActionDispatch& dispatch)
     {
         ASSERT_UI_THREAD();
@@ -327,6 +342,7 @@ namespace winrt::TerminalApp::implementation
         // into each pane, clobbering any overrides from NewTerminalArgs (like
         // --suppressApplicationTitle) that the panes were created with.
         _UpdateHeaderControlMaxWidth(windowSettings);
+        _UpdateHeaderControlFontSize(windowSettings);
 
         _rootPane->WalkTree([&](const auto& pane) {
             // Attach event handlers to each new pane
@@ -396,8 +412,9 @@ namespace winrt::TerminalApp::implementation
     {
         ASSERT_UI_THREAD();
 
-        // The tabWidthMode may have changed, update the header control accordingly
+        // The tabWidthMode or tabTitleFontSize may have changed, update the header control accordingly
         _UpdateHeaderControlMaxWidth(windowSettings);
+        _UpdateHeaderControlFontSize(windowSettings);
 
         // Update the settings on all our panes.
         _rootPane->WalkTree([&](const auto& pane) {

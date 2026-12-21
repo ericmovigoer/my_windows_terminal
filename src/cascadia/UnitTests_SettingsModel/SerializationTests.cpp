@@ -123,6 +123,7 @@ namespace SettingsModelUnitTests
                 "showTabsInTitlebar": true,
                 "showTerminalTitleInTitlebar": true,
                 "tabWidthMode": "equal",
+                "tabTitleFontSize": 16,
                 "tabSwitcherMode": "mru",
 
                 "theme": "system",

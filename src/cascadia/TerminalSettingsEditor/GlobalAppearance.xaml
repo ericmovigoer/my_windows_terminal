@@ -155,6 +155,22 @@
                       Style="{StaticResource ComboBoxSettingStyle}" />
         </local:SettingsCard>
 
+        <!--  Tab Title Font Size  -->
+        <local:SettingsCard x:Name="TabTitleFontSize"
+                            x:Uid="Globals_TabTitleFontSize">
+            <local:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE8E9;" />
+            </local:SettingsCard.HeaderIcon>
+            <muxc:NumberBox x:Name="_tabTitleFontSizeBox"
+                            x:Uid="Globals_TabTitleFontSizeBox"
+                            LargeChange="2"
+                            Maximum="32"
+                            Minimum="8"
+                            SmallChange="1"
+                            Style="{StaticResource NumberBoxSettingStyle}"
+                            Value="{x:Bind ViewModel.TabTitleFontSize, Mode=TwoWay}" />
+        </local:SettingsCard>
+
         <!--  Section: Window behavior  -->
         <TextBlock x:Uid="Globals_Section_WindowBehavior"
                    Style="{StaticResource TextBlockSubHeaderStyle}" />

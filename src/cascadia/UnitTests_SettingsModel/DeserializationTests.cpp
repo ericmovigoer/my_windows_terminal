@@ -47,6 +47,7 @@ namespace SettingsModelUnitTests
         TEST_METHOD(ValidateColorSchemeInCommands);
         TEST_METHOD(ValidateExecuteCommandlineWarning);
         TEST_METHOD(TestClampingOfStartupColumnAndViewProperties);
+        TEST_METHOD(TestTabTitleFontSizeDefaultAndClamping);
         TEST_METHOD(TestTrailingCommas);
         TEST_METHOD(TestCommandsAndKeybindings);
         TEST_METHOD(TestNestedCommandWithoutName);
@@ -1296,6 +1297,49 @@ namespace SettingsModelUnitTests
 
         VERIFY_ARE_EQUAL(999, settings->WindowSettingsDefaults().InitialCols());
         VERIFY_ARE_EQUAL(MINIMUM_VISIBLE_CELLS, settings->WindowSettingsDefaults().InitialRows());
+    }
+
+    void DeserializationTests::TestTabTitleFontSizeDefaultAndClamping()
+    {
+        {
+            static constexpr std::string_view defaultSettings{ R"({
+                "profiles": [{ "name": "profile0" }]
+            })" };
+            const auto settings = createSettings(defaultSettings);
+            VERIFY_ARE_EQUAL(12.0, settings->WindowSettingsDefaults().TabTitleFontSize());
+        }
+        {
+            static constexpr std::string_view validSettings{ R"({
+                "tabTitleFontSize": 16,
+                "profiles": [{ "name": "profile0" }]
+            })" };
+            const auto settings = createSettings(validSettings);
+            VERIFY_ARE_EQUAL(16.0, settings->WindowSettingsDefaults().TabTitleFontSize());
+        }
+        {
+            static constexpr std::string_view fractionalSettings{ R"({
+                "tabTitleFontSize": 14.5,
+                "profiles": [{ "name": "profile0" }]
+            })" };
+            const auto settings = createSettings(fractionalSettings);
+            VERIFY_ARE_EQUAL(14.5, settings->WindowSettingsDefaults().TabTitleFontSize());
+        }
+        {
+            static constexpr std::string_view tooSmallSettings{ R"({
+                "tabTitleFontSize": 2,
+                "profiles": [{ "name": "profile0" }]
+            })" };
+            const auto settings = createSettings(tooSmallSettings);
+            VERIFY_ARE_EQUAL(8.0, settings->WindowSettingsDefaults().TabTitleFontSize());
+        }
+        {
+            static constexpr std::string_view tooLargeSettings{ R"({
+                "tabTitleFontSize": 100,
+                "profiles": [{ "name": "profile0" }]
+            })" };
+            const auto settings = createSettings(tooLargeSettings);
+            VERIFY_ARE_EQUAL(32.0, settings->WindowSettingsDefaults().TabTitleFontSize());
+        }
     }
 
     void DeserializationTests::TestTrailingCommas()

@@ -2761,6 +2761,13 @@
           ],
           "type": "string"
         },
+        "tabTitleFontSize": {
+          "default": 12,
+          "description": "Sets the font size of the title text on all tabs.",
+          "minimum": 8,
+          "maximum": 32,
+          "type": "number"
+        },
         "wordDelimiters": {
           "default": " ./\\()\"'-:,.;<>~!@#$%^&*|+=[]{}~?│",
           "description": "Determines the delimiters used in a double click selection.",
