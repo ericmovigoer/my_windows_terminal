@@ -11,6 +11,100 @@
              Visibility="{x:Bind IsSidebarOpen, Mode=OneWay}"
              mc:Ignorable="d">
 
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="SidebarItemBackgroundPointerOver"
+                                     Color="#8C0078D4" />
+                    <SolidColorBrush x:Key="SidebarItemBackgroundPressed"
+                                     Color="#BF0078D4" />
+                    <SolidColorBrush x:Key="SidebarItemBackgroundSelected"
+                                     Color="#660078D4" />
+                    <SolidColorBrush x:Key="SidebarItemBackgroundSelectedPointerOver"
+                                     Color="#A60078D4" />
+                    <SolidColorBrush x:Key="SidebarItemBackgroundSelectedPressed"
+                                     Color="#CC0078D4" />
+                    <SolidColorBrush x:Key="SidebarItemForegroundPointerOver"
+                                     Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SidebarItemForegroundSelected"
+                                     Color="#FFFFFF" />
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="SidebarItemBackgroundPointerOver"
+                                     Color="#660078D4" />
+                    <SolidColorBrush x:Key="SidebarItemBackgroundPressed"
+                                     Color="#990078D4" />
+                    <SolidColorBrush x:Key="SidebarItemBackgroundSelected"
+                                     Color="#4D0078D4" />
+                    <SolidColorBrush x:Key="SidebarItemBackgroundSelectedPointerOver"
+                                     Color="#800078D4" />
+                    <SolidColorBrush x:Key="SidebarItemBackgroundSelectedPressed"
+                                     Color="#A60078D4" />
+                    <SolidColorBrush x:Key="SidebarItemForegroundPointerOver"
+                                     Color="#000000" />
+                    <SolidColorBrush x:Key="SidebarItemForegroundSelected"
+                                     Color="#000000" />
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="SidebarItemBackgroundPointerOver"
+                                     Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="SidebarItemBackgroundPressed"
+                                     Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="SidebarItemBackgroundSelected"
+                                     Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="SidebarItemBackgroundSelectedPointerOver"
+                                     Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="SidebarItemBackgroundSelectedPressed"
+                                     Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="SidebarItemForegroundPointerOver"
+                                     Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="SidebarItemForegroundSelected"
+                                     Color="{ThemeResource SystemColorHighlightTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <Style x:Key="SidebarListViewItemStyle"
+                   TargetType="ListViewItem">
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="0" />
+                <Setter Property="UseSystemFocusVisuals" Value="{StaticResource UseSystemFocusVisuals}" />
+                <Setter Property="FocusVisualMargin" Value="0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListViewItem">
+                            <ListViewItemPresenter x:Name="Root"
+                                                   HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                   VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                   ContentMargin="{TemplateBinding Padding}"
+                                                   ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                   Control.IsTemplateFocusTarget="True"
+                                                   CornerRadius="{ThemeResource ControlCornerRadius}"
+                                                   DisabledOpacity="{ThemeResource ListViewItemDisabledThemeOpacity}"
+                                                   FocusBorderBrush="{ThemeResource ListViewItemFocusBorderBrush}"
+                                                   FocusVisualMargin="{TemplateBinding FocusVisualMargin}"
+                                                   PointerOverBackground="{ThemeResource SidebarItemBackgroundPointerOver}"
+                                                   PointerOverBackgroundMargin="0"
+                                                   PointerOverForeground="{ThemeResource SidebarItemForegroundPointerOver}"
+                                                   PressedBackground="{ThemeResource SidebarItemBackgroundPressed}"
+                                                   SelectedBackground="{ThemeResource SidebarItemBackgroundSelected}"
+                                                   SelectedBorderThickness="0"
+                                                   SelectedForeground="{ThemeResource SidebarItemForegroundSelected}"
+                                                   SelectedPointerOverBackground="{ThemeResource SidebarItemBackgroundSelectedPointerOver}"
+                                                   SelectedPressedBackground="{ThemeResource SidebarItemBackgroundSelectedPressed}"
+                                                   SelectionCheckMarkVisualEnabled="False" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
     <Grid x:Name="RootGrid"
           Background="{ThemeResource TabViewBackground}"
           SizeChanged="_OnRootGridSizeChanged">
@@ -167,15 +261,13 @@
             <ListView x:Name="FolderListView"
                       Grid.Row="1"
                       Padding="4,0,4,6"
-                      IsItemClickEnabled="False"
+                      IsItemClickEnabled="True"
                       IsTabStop="False"
                       ItemsSource="{x:Bind Folders}"
                       SelectionMode="None">
                 <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="MinHeight" Value="0" />
-                        <Setter Property="Padding" Value="0" />
+                    <Style BasedOn="{StaticResource SidebarListViewItemStyle}"
+                           TargetType="ListViewItem">
                         <Setter Property="Margin" Value="0,1" />
                     </Style>
                 </ListView.ItemContainerStyle>
@@ -298,6 +390,7 @@
                           VerticalAlignment="Stretch"
                           IsItemClickEnabled="False"
                           IsTabStop="False"
+                          ItemContainerStyle="{StaticResource SidebarListViewItemStyle}"
                           ItemsSource="{x:Bind FileTreeItems}"
                           RightTapped="_OnFileTreeBackgroundRightTapped"
                           ScrollViewer.HorizontalScrollBarVisibility="Auto"
@@ -307,15 +400,6 @@
                           ScrollViewer.VerticalScrollBarVisibility="Auto"
                           ScrollViewer.VerticalScrollMode="Auto"
                           SelectionMode="Single">
-                    <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="MinHeight" Value="0" />
-                            <Setter Property="MinWidth" Value="0" />
-                            <Setter Property="Padding" Value="0" />
-                            <Setter Property="Margin" Value="0" />
-                        </Style>
-                    </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="local:FileTreeItem">
                             <Grid Padding="4,3,10,3"
