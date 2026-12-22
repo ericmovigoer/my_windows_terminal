@@ -432,6 +432,13 @@ namespace winrt::TerminalApp::implementation
         std::shared_ptr<ThrottledFunc<>> _adjustProcessPriorityThrottled;
         void _adjustProcessPriority() const;
 
+        SafeDispatcherTimer _agentDetectionTimer;
+        bool _agentDetectionInFlight{ false };
+        bool _agentDetectionPendingRefresh{ false };
+        void _startAgentDetectionTimer();
+        void _agentDetectionTimerTick(const Windows::Foundation::IInspectable& sender, const Windows::Foundation::IInspectable& e);
+        safe_void_coroutine _refreshAgentNames();
+
         template<typename F>
         bool _ApplyToActiveControls(F f) const
         {

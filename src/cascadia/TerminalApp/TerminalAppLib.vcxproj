@@ -126,6 +126,7 @@
     <ClInclude Include="FolderSidebarControl.h">
       <DependentUpon>FolderSidebarControl.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="AgentProcessDetector.h" />
     <ClInclude Include="FileTreeOperations.h" />
     <ClInclude Include="DirectoryWatcher.h" />
     <ClInclude Include="TabHeaderControl.h">
@@ -242,6 +243,7 @@
     <ClCompile Include="FolderSidebarControl.cpp">
       <DependentUpon>FolderSidebarControl.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="AgentProcessDetector.cpp" />
     <ClCompile Include="FileTreeOperations.cpp" />
     <ClCompile Include="DirectoryWatcher.cpp" />
     <ClCompile Include="TabHeaderControl.cpp">

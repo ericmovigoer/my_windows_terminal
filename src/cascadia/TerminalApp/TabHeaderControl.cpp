@@ -36,11 +36,13 @@ namespace winrt::TerminalApp::implementation
                 {
                     self->_AttachTabStatusHandlers();
                     self->_UpdateProgressIndicators();
+                    self->_UpdateAgentNameVisibility();
                 }
             }
         });
         _AttachTabStatusHandlers();
         _UpdateProgressIndicators();
+        _UpdateAgentNameVisibility();
 
         // We'll only process the KeyUp event if we received an initial KeyDown event first.
         // Avoids issue immediately closing the tab rename when we see the enter KeyUp event that was
@@ -104,6 +106,7 @@ namespace winrt::TerminalApp::implementation
 
         HeaderTextBlock().Visibility(Windows::UI::Xaml::Visibility::Collapsed);
         HeaderRenamerTextBox().Visibility(Windows::UI::Xaml::Visibility::Visible);
+        _UpdateAgentNameVisibility();
 
         HeaderRenamerTextBox().Text(Title());
         HeaderRenamerTextBox().SelectAll();
@@ -159,6 +162,7 @@ namespace winrt::TerminalApp::implementation
         {
             HeaderRenamerTextBox().Visibility(Windows::UI::Xaml::Visibility::Collapsed);
             HeaderTextBlock().Visibility(Windows::UI::Xaml::Visibility::Visible);
+            _UpdateAgentNameVisibility();
             RenameEnded.raise(*this, nullptr);
         }
     }
@@ -177,6 +181,13 @@ namespace winrt::TerminalApp::implementation
                         if (auto self = weakThis.get())
                         {
                             self->_UpdateProgressIndicators();
+                        }
+                    }
+                    else if (name == L"AgentName")
+                    {
+                        if (auto self = weakThis.get())
+                        {
+                            self->_UpdateAgentNameVisibility();
                         }
                     }
                 });
@@ -209,5 +220,13 @@ namespace winrt::TerminalApp::implementation
             }
             _isAgentSpinnerRunning = shouldRun;
         }
+    }
+
+    void TabHeaderControl::_UpdateAgentNameVisibility()
+    {
+        const auto status = TabStatus();
+        const bool hasAgentName = status && !status.AgentName().empty();
+        const bool show = hasAgentName && !InRename();
+        HeaderAgentNameTextBlock().Visibility(show ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed);
     }
 }

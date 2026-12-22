@@ -15,6 +15,7 @@
 #include "../../types/inc/utils.hpp"
 #include "../TerminalSettingsAppAdapterLib/TerminalSettings.h"
 #include "App.h"
+#include "AgentProcessDetector.h"
 #include "DebugTapConnection.h"
 #include "MarkdownPaneContent.h"
 #include "Remoting.h"
@@ -472,6 +473,8 @@ namespace winrt::TerminalApp::implementation
             [=]() {
                 _adjustProcessPriority();
             });
+
+        _startAgentDetectionTimer();
     }
 
     Windows::UI::Xaml::Automation::Peers::AutomationPeer TerminalPage::OnCreateAutomationPeer()
@@ -2503,6 +2506,7 @@ namespace winrt::TerminalApp::implementation
             }
         }
 
+        _agentDetectionTimer.Stop();
         CloseWindowRequested.raise(*this, nullptr);
     }
 
@@ -2795,6 +2799,109 @@ namespace winrt::TerminalApp::implementation
         }
 
         _adjustProcessPriorityThrottled->Run();
+        _refreshAgentNames();
+    }
+
+    void TerminalPage::_startAgentDetectionTimer()
+    {
+        if (!_agentDetectionTimer)
+        {
+            _agentDetectionTimer.Interval(std::chrono::milliseconds(1000));
+            _agentDetectionTimer.Tick({ get_weak(), &TerminalPage::_agentDetectionTimerTick });
+        }
+        _agentDetectionTimer.Start();
+        _refreshAgentNames();
+    }
+
+    void TerminalPage::_agentDetectionTimerTick(const Windows::Foundation::IInspectable& /*sender*/, const Windows::Foundation::IInspectable& /*e*/)
+    {
+        _refreshAgentNames();
+    }
+
+    safe_void_coroutine TerminalPage::_refreshAgentNames()
+    {
+        if (_agentDetectionInFlight)
+        {
+            _agentDetectionPendingRefresh = true;
+            co_return;
+        }
+
+        struct TabSnapshot
+        {
+            winrt::weak_ref<Tab> tab;
+            DWORD rootPid{ 0 };
+        };
+
+        std::vector<TabSnapshot> targets;
+        std::vector<DWORD> rootPids;
+        targets.reserve(_tabs.Size());
+        rootPids.reserve(_tabs.Size());
+
+        for (const auto& tab : _tabs)
+        {
+            if (const auto tabImpl = _GetTabImpl(tab))
+            {
+                const auto rootPid = tabImpl->GetActiveRootProcessId();
+                if (rootPid == 0)
+                {
+                    tabImpl->SetAgentName(L"");
+                }
+                else
+                {
+                    targets.push_back({ tabImpl->get_weak(), rootPid });
+                    rootPids.push_back(rootPid);
+                }
+            }
+        }
+
+        if (targets.empty())
+        {
+            co_return;
+        }
+
+        _agentDetectionInFlight = true;
+        _agentDetectionPendingRefresh = false;
+
+        const auto dispatcher = Dispatcher();
+        const auto weakThis = get_weak();
+
+        co_await winrt::resume_background();
+
+        auto detectedNames = AgentDetection::DetectAgentsForRoots(rootPids);
+
+        co_await wil::resume_foreground(dispatcher);
+
+        const auto page = weakThis.get();
+        if (!page)
+        {
+            co_return;
+        }
+
+        auto triggerPending = false;
+        {
+            const auto finish = wil::scope_exit([&]() noexcept {
+                page->_agentDetectionInFlight = false;
+                triggerPending = page->_agentDetectionPendingRefresh;
+                page->_agentDetectionPendingRefresh = false;
+            });
+
+            for (size_t i = 0; i < targets.size(); ++i)
+            {
+                if (const auto tabImpl = targets[i].tab.get())
+                {
+                    // Skip stale results if the tab switched active pane while scanning.
+                    if (tabImpl->GetActiveRootProcessId() == targets[i].rootPid)
+                    {
+                        tabImpl->SetAgentName(winrt::hstring{ detectedNames[i] });
+                    }
+                }
+            }
+        }
+
+        if (triggerPending)
+        {
+            page->_refreshAgentNames();
+        }
     }
 
     uint32_t TerminalPage::NumberOfTabs() const

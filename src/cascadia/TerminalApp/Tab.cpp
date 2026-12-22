@@ -326,6 +326,39 @@ namespace winrt::TerminalApp::implementation
         return _activePane ? _activePane->GetContent() : nullptr;
     }
 
+    DWORD Tab::GetActiveRootProcessId() const noexcept
+    {
+        ASSERT_UI_THREAD();
+
+        if (const auto control{ GetActiveTerminalControl() })
+        {
+            if (control.ConnectionState() == ConnectionState::Connected)
+            {
+                if (const auto conn{ control.Connection() })
+                {
+                    if (const auto pty{ conn.try_as<winrt::Microsoft::Terminal::TerminalConnection::ConptyConnection>() })
+                    {
+                        if (const uint64_t handle{ pty.RootProcessHandle() }; handle != 0)
+                        {
+                            return GetProcessId(reinterpret_cast<HANDLE>(handle));
+                        }
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+
+    void Tab::SetAgentName(const winrt::hstring& agentName)
+    {
+        ASSERT_UI_THREAD();
+
+        if (_tabStatus.AgentName() != agentName)
+        {
+            _tabStatus.AgentName(agentName);
+        }
+    }
+
     // Method Description:
     // - Called after construction of a Tab object to bind event handlers to its
     //   associated Pane and TermControl objects

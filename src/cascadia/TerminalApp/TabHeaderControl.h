@@ -41,6 +41,7 @@ namespace winrt::TerminalApp::implementation
         void _CloseRenameBox();
         void _AttachTabStatusHandlers();
         void _UpdateProgressIndicators();
+        void _UpdateAgentNameVisibility();
     };
 }
 

@@ -90,6 +90,8 @@ namespace winrt::TerminalApp::implementation
         void ToggleBroadcastInput();
 
         std::shared_ptr<Pane> GetActivePane() const;
+        DWORD GetActiveRootProcessId() const noexcept;
+        void SetAgentName(const winrt::hstring& agentName);
         winrt::TerminalApp::TaskbarState GetCombinedTaskbarState() const;
 
         std::shared_ptr<Pane> GetRootPane() const { return _rootPane; }
