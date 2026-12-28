@@ -617,6 +617,27 @@
   <data name="Globals_TabTitleFontSizeBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Tab title font size</value>
   </data>
+  <data name="Globals_ActiveTabBackgroundColor.Header" xml:space="preserve">
+    <value>Active tab background color</value>
+    <comment>Header for a control to choose the background color of the active tab.</comment>
+  </data>
+  <data name="Globals_ActiveTabBackgroundColor.Description" xml:space="preserve">
+    <value>Sets the background color of the active tab while leaving unselected tabs unchanged.</value>
+    <comment>A description for what the "active tab background color" setting does. Presented near "Globals_ActiveTabBackgroundColor.Header".</comment>
+  </data>
+  <data name="Globals_ActiveTabBackgroundColorButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Active tab background color</value>
+  </data>
+  <data name="Globals_ActiveTabBackgroundColorDefault" xml:space="preserve">
+    <value>Default</value>
+    <comment>Label shown when no custom active tab background color is configured.</comment>
+  </data>
+  <data name="Globals_ActiveTabBackgroundColorResetButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Reset to default background color</value>
+  </data>
+  <data name="Globals_ActiveTabBackgroundColorResetButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Reset to default background color</value>
+  </data>
   <data name="Globals_Theme.Header" xml:space="preserve">
     <value>Application Theme</value>
     <comment>Header for a control to choose the theme colors used in the app.</comment>

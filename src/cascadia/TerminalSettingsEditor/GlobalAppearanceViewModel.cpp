@@ -137,6 +137,91 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
     }
 
+    winrt::Windows::Foundation::IReference<winrt::Microsoft::Terminal::Core::Color> GlobalAppearanceViewModel::ActiveTabBackgroundColor() const
+    {
+        return _WindowSettings.ActiveTabBackgroundColor();
+    }
+
+    void GlobalAppearanceViewModel::ActiveTabBackgroundColor(const winrt::Windows::Foundation::IReference<winrt::Microsoft::Terminal::Core::Color>& value)
+    {
+        if (value)
+        {
+            auto nextColor = value.Value();
+            nextColor.A = 0xFF;
+
+            if (const auto current = _WindowSettings.ActiveTabBackgroundColor())
+            {
+                const auto curColor = current.Value();
+                if (curColor.R == nextColor.R && curColor.G == nextColor.G && curColor.B == nextColor.B && curColor.A == nextColor.A)
+                {
+                    return;
+                }
+            }
+
+            _WindowSettings.ActiveTabBackgroundColor(nextColor);
+        }
+        else
+        {
+            if (!_WindowSettings.ActiveTabBackgroundColor())
+            {
+                return;
+            }
+            _WindowSettings.ActiveTabBackgroundColor(nullptr);
+        }
+
+        _NotifyChanges(L"ActiveTabBackgroundColor",
+                       L"HasActiveTabBackgroundColor",
+                       L"ActiveTabBackgroundColorPreviewBrush",
+                       L"ActiveTabBackgroundColorDisplayText");
+    }
+
+    bool GlobalAppearanceViewModel::HasActiveTabBackgroundColor() const
+    {
+        return _WindowSettings.ActiveTabBackgroundColor() != nullptr;
+    }
+
+    winrt::Windows::UI::Xaml::Media::Brush GlobalAppearanceViewModel::ActiveTabBackgroundColorPreviewBrush() const
+    {
+        if (const auto colorRef = _WindowSettings.ActiveTabBackgroundColor())
+        {
+            const auto color = colorRef.Value();
+            Windows::UI::Color uiColor{};
+            uiColor.A = 0xFF;
+            uiColor.R = color.R;
+            uiColor.G = color.G;
+            uiColor.B = color.B;
+            return Media::SolidColorBrush{ uiColor };
+        }
+        return Media::SolidColorBrush{ Windows::UI::Colors::Transparent() };
+    }
+
+    winrt::hstring GlobalAppearanceViewModel::ActiveTabBackgroundColorDisplayText() const
+    {
+        if (const auto colorRef = _WindowSettings.ActiveTabBackgroundColor())
+        {
+            const auto color = colorRef.Value();
+            return winrt::hstring{ fmt::format(FMT_COMPILE(L"#{:02X}{:02X}{:02X}"), color.R, color.G, color.B) };
+        }
+        return RS_(L"Globals_ActiveTabBackgroundColorDefault");
+    }
+
+    void GlobalAppearanceViewModel::ResetActiveTabBackgroundColor()
+    {
+        const auto hadValue = _WindowSettings.HasActiveTabBackgroundColor() || _WindowSettings.ActiveTabBackgroundColor() != nullptr;
+        _WindowSettings.ClearActiveTabBackgroundColor();
+        if (_WindowSettings.ActiveTabBackgroundColor() != nullptr)
+        {
+            _WindowSettings.ActiveTabBackgroundColor(nullptr);
+        }
+        if (hadValue)
+        {
+            _NotifyChanges(L"ActiveTabBackgroundColor",
+                           L"HasActiveTabBackgroundColor",
+                           L"ActiveTabBackgroundColorPreviewBrush",
+                           L"ActiveTabBackgroundColorDisplayText");
+        }
+    }
+
     void GlobalAppearanceViewModel::ShowTitlebarToggled(const winrt::Windows::Foundation::IInspectable& /* sender */, const RoutedEventArgs& /* args */)
     {
         // Set AlwaysShowTabs to true if ShowTabsInTitlebar was toggled OFF -> ON

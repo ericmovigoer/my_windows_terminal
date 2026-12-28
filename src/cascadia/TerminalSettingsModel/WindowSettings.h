@@ -41,6 +41,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         bool HasUnparsedDefaultProfile() const;
         void ClearUnparsedDefaultProfile();
 
+        Windows::Foundation::IReference<Microsoft::Terminal::Core::Color> ActiveTabBackgroundColor() const { return _globals->ActiveTabBackgroundColor(); }
+        void ActiveTabBackgroundColor(const Windows::Foundation::IReference<Microsoft::Terminal::Core::Color>& value) { _globals->ActiveTabBackgroundColor(value); }
+        bool HasActiveTabBackgroundColor() const { return _globals->HasActiveTabBackgroundColor(); }
+        void ClearActiveTabBackgroundColor() { _globals->ClearActiveTabBackgroundColor(); }
+
         void LogSettingChanges(std::set<std::string>& changes, const std::string_view& context) const;
 
         // Delegate all MTSM_WINDOW_SETTINGS to GlobalAppSettings via inline methods.

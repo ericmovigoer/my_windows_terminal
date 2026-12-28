@@ -124,6 +124,7 @@ namespace SettingsModelUnitTests
                 "showTerminalTitleInTitlebar": true,
                 "tabWidthMode": "equal",
                 "tabTitleFontSize": 16,
+                "activeTabBackgroundColor": "#1E88E5",
                 "tabSwitcherMode": "mru",
 
                 "theme": "system",
@@ -1397,15 +1398,29 @@ namespace SettingsModelUnitTests
         // Modify global settings
         settings->WindowSettingsDefaults().InitialRows(50);
         settings->WindowSettingsDefaults().AlwaysOnTop(true);
+        winrt::Microsoft::Terminal::Core::Color activeTabColor{};
+        activeTabColor.R = 0x1E;
+        activeTabColor.G = 0x88;
+        activeTabColor.B = 0xE5;
+        activeTabColor.A = 0xFF;
+        settings->WindowSettingsDefaults().ActiveTabBackgroundColor(activeTabColor);
 
         // Verify in-memory changes
         VERIFY_ARE_EQUAL(50, settings->WindowSettingsDefaults().InitialRows());
         VERIFY_ARE_EQUAL(true, settings->WindowSettingsDefaults().AlwaysOnTop());
+        VERIFY_IS_NOT_NULL(settings->WindowSettingsDefaults().ActiveTabBackgroundColor());
 
         // Serialize and verify
         const auto result{ settings->ToJson() };
         VERIFY_ARE_EQUAL(50, result["initialRows"].asInt());
         VERIFY_ARE_EQUAL(true, result["alwaysOnTop"].asBool());
+        VERIFY_ARE_EQUAL("#1E88E5", result["activeTabBackgroundColor"].asString());
+
+        // Clear and verify key is omitted
+        settings->WindowSettingsDefaults().ClearActiveTabBackgroundColor();
+        VERIFY_IS_FALSE(settings->WindowSettingsDefaults().HasActiveTabBackgroundColor());
+        const auto clearedResult{ settings->ToJson() };
+        VERIFY_IS_FALSE(clearedResult.isMember("activeTabBackgroundColor"));
     }
 
     void SerializationTests::ModifyColorSchemeAndRoundtrip()

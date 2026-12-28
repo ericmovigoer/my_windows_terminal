@@ -232,6 +232,33 @@ namespace winrt::TerminalApp::implementation
         CATCH_LOG()
     }
 
+    void Tab::_UpdateActiveTabBackgroundColor(const WindowSettings& windowSettings)
+    {
+        try
+        {
+            // Make sure to try/catch this, because the LocalTests won't be
+            // able to use this helper.
+            std::optional<winrt::Windows::UI::Color> nextColor{};
+            if (const auto configured = windowSettings.ActiveTabBackgroundColor())
+            {
+                const auto coreColor = configured.Value();
+                winrt::Windows::UI::Color uiColor{};
+                uiColor.A = 0xFF;
+                uiColor.R = coreColor.R;
+                uiColor.G = coreColor.G;
+                uiColor.B = coreColor.B;
+                nextColor = uiColor;
+            }
+
+            if (_activeTabBackgroundColor != nextColor)
+            {
+                _activeTabBackgroundColor = nextColor;
+                _RecalculateAndApplyTabColor();
+            }
+        }
+        CATCH_LOG()
+    }
+
     void Tab::SetDispatch(const winrt::TerminalApp::ShortcutActionDispatch& dispatch)
     {
         ASSERT_UI_THREAD();
@@ -376,6 +403,7 @@ namespace winrt::TerminalApp::implementation
         // --suppressApplicationTitle) that the panes were created with.
         _UpdateHeaderControlMaxWidth(windowSettings);
         _UpdateHeaderControlFontSize(windowSettings);
+        _UpdateActiveTabBackgroundColor(windowSettings);
 
         _rootPane->WalkTree([&](const auto& pane) {
             // Attach event handlers to each new pane
@@ -445,9 +473,10 @@ namespace winrt::TerminalApp::implementation
     {
         ASSERT_UI_THREAD();
 
-        // The tabWidthMode or tabTitleFontSize may have changed, update the header control accordingly
+        // The tabWidthMode, tabTitleFontSize, or activeTabBackgroundColor may have changed.
         _UpdateHeaderControlMaxWidth(windowSettings);
         _UpdateHeaderControlFontSize(windowSettings);
+        _UpdateActiveTabBackgroundColor(windowSettings);
 
         // Update the settings on all our panes.
         _rootPane->WalkTree([&](const auto& pane) {
@@ -2423,6 +2452,10 @@ namespace winrt::TerminalApp::implementation
         {
             _ApplyTabColorOnUIThread(currentColor.value());
         }
+        else if (_activeTabBackgroundColor.has_value())
+        {
+            _ApplyActiveTabBackgroundColorOnUIThread(_activeTabBackgroundColor.value());
+        }
         else if (_themeColor != nullptr)
         {
             // Safely get the active control's brush.
@@ -2635,6 +2668,144 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
+    // - Applies the global active tab background color only to the selected tab state,
+    //   leaving unselected tab background, text, hover, and pressed states at theme/system defaults
+    //   (unless the theme defines unfocused tab background color).
+    // - Only sets close button hover/pressed resources while this tab is selected to avoid
+    //   leaking contrasting colors onto unselected tabs in WinUI 2.8.
+    // - This method should only be called on the UI thread.
+    // Arguments:
+    // - uiColor: the configured opaque RGB background color for the active tab
+    // Return Value:
+    // - <none>
+    void Tab::_ApplyActiveTabBackgroundColorOnUIThread(const winrt::Windows::UI::Color& uiColor)
+    {
+        constexpr auto lightnessThreshold = 0.6f;
+        const auto color = til::color{ uiColor }.with_alpha(0xFF);
+        Media::SolidColorBrush selectedTabBrush{};
+        Media::SolidColorBrush fontBrush{};
+        Media::SolidColorBrush secondaryFontBrush{};
+        Media::SolidColorBrush subtleFillColorSecondaryBrush{};
+        Media::SolidColorBrush subtleFillColorTertiaryBrush{};
+
+        selectedTabBrush.Color(color);
+
+        if (ColorFix::GetLightness(color) >= lightnessThreshold)
+        {
+            fontBrush.Color(winrt::Windows::UI::Colors::Black());
+            auto secondaryFontColor = winrt::Windows::UI::Colors::Black();
+            secondaryFontColor.A = 0x9E;
+            secondaryFontBrush.Color(secondaryFontColor);
+
+            auto subtleFillColorSecondary = winrt::Windows::UI::Colors::Black();
+            subtleFillColorSecondary.A = 0x09;
+            subtleFillColorSecondaryBrush.Color(subtleFillColorSecondary);
+
+            auto subtleFillColorTertiary = winrt::Windows::UI::Colors::Black();
+            subtleFillColorTertiary.A = 0x06;
+            subtleFillColorTertiaryBrush.Color(subtleFillColorTertiary);
+        }
+        else
+        {
+            fontBrush.Color(winrt::Windows::UI::Colors::White());
+            auto secondaryFontColor = winrt::Windows::UI::Colors::White();
+            secondaryFontColor.A = 0xC5;
+            secondaryFontBrush.Color(secondaryFontColor);
+
+            auto subtleFillColorSecondary = winrt::Windows::UI::Colors::White();
+            subtleFillColorSecondary.A = 0x0F;
+            subtleFillColorSecondaryBrush.Color(subtleFillColorSecondary);
+
+            auto subtleFillColorTertiary = winrt::Windows::UI::Colors::White();
+            subtleFillColorTertiary.A = 0x0A;
+            subtleFillColorTertiaryBrush.Color(subtleFillColorTertiary);
+        }
+
+        // Rebuild empty theme dictionaries so previously written keys do not leak across settings changes.
+        const auto& tabItemThemeResources{ TabViewItem().Resources().ThemeDictionaries() };
+        ResourceDictionary lightThemeDictionary;
+        ResourceDictionary darkThemeDictionary;
+        ResourceDictionary highContrastThemeDictionary;
+        tabItemThemeResources.Insert(winrt::box_value(L"Light"), lightThemeDictionary);
+        tabItemThemeResources.Insert(winrt::box_value(L"Dark"), darkThemeDictionary);
+        tabItemThemeResources.Insert(winrt::box_value(L"HighContrast"), highContrastThemeDictionary);
+
+        Media::SolidColorBrush deselectedFontBrush{ nullptr };
+        if (_unfocusedThemeColor != nullptr)
+        {
+            const Media::Brush terminalBrush{ _BackgroundBrush() };
+            if (const auto themeBrush{ _unfocusedThemeColor.Evaluate(Application::Current().Resources(), terminalBrush, false) })
+            {
+                const auto deselectedTabColor = til::color{ ThemeColor::ColorFromBrush(themeBrush) }.with_alpha(_unfocusedThemeColor.UnfocusedTabOpacity());
+                Media::SolidColorBrush deselectedTabBrush{};
+                deselectedTabBrush.Color(deselectedTabColor.with_alpha(255));
+                deselectedTabBrush.Opacity(deselectedTabColor.a / 255.f);
+                TabViewItem().Background(deselectedTabBrush);
+
+                const auto deselectedActualColor = deselectedTabColor.layer_over(_tabRowColor);
+                deselectedFontBrush = Media::SolidColorBrush{
+                    ColorFix::GetLightness(deselectedActualColor) >= lightnessThreshold ?
+                        winrt::Windows::UI::Colors::Black() :
+                        winrt::Windows::UI::Colors::White()
+                };
+            }
+            else
+            {
+                TabViewItem().Background(WUX::Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
+            }
+        }
+        else
+        {
+            // Keep Background Transparent for hit testing while leaving unselected visuals at system defaults.
+            TabViewItem().Background(WUX::Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
+        }
+
+        const bool isSelected = TabViewItem().IsSelected();
+        for (const auto& [k, v] : tabItemThemeResources)
+        {
+            const bool isHighContrast = winrt::unbox_value<hstring>(k) == L"HighContrast";
+            const auto& currentDictionary = v.as<ResourceDictionary>();
+
+            if (deselectedFontBrush)
+            {
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderForeground"), deselectedFontBrush);
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonForeground"), deselectedFontBrush);
+            }
+
+            // Selected tab resources only.
+            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderBackground"), selectedTabBrush);
+            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderBackgroundSelected"), selectedTabBrush);
+            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderForegroundSelected"), fontBrush);
+            currentDictionary.Insert(winrt::box_value(L"TabViewItemIconForegroundSelected"), fontBrush);
+            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderSelectedCloseButtonForeground"), fontBrush);
+            currentDictionary.Insert(winrt::box_value(L"TabViewButtonForegroundActiveTab"), fontBrush);
+
+            if (isHighContrast)
+            {
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBorderBrushSelected"), fontBrush);
+            }
+
+            // WinUI 2.8 shares close button PointerOver/Pressed resources between selected and unselected tabs.
+            // Only apply them to the active tab so unselected tabs preserve theme contrast on hover/press.
+            if (isSelected)
+            {
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonForegroundPointerOver"), fontBrush);
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonForegroundPressed"), isHighContrast ? fontBrush : secondaryFontBrush);
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBackgroundPointerOver"), isHighContrast ? selectedTabBrush : subtleFillColorSecondaryBrush);
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBackgroundPressed"), isHighContrast ? selectedTabBrush : subtleFillColorTertiaryBrush);
+
+                if (isHighContrast)
+                {
+                    currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBorderBrushPointerOver"), fontBrush);
+                    currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBorderBrushPressed"), fontBrush);
+                }
+            }
+        }
+
+        _RefreshVisualState();
+    }
+
+    // Method Description:
     // - Clear out any color we've set for the TabViewItem.
     // - This method should only be called on the UI thread.
     // Arguments:
@@ -2653,6 +2824,7 @@ namespace winrt::TerminalApp::implementation
             // TabViewItem.Foreground (aka text)
             L"TabViewItemHeaderForeground",
             L"TabViewItemHeaderForegroundSelected",
+            L"TabViewItemIconForegroundSelected",
             L"TabViewItemHeaderForegroundPointerOver",
             L"TabViewItemHeaderForegroundPressed",
 

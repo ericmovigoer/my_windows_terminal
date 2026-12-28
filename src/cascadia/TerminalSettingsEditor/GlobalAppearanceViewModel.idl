@@ -23,6 +23,12 @@ namespace Microsoft.Terminal.Settings.Editor
 
         Double TabTitleFontSize;
 
+        Windows.Foundation.IReference<Microsoft.Terminal.Core.Color> ActiveTabBackgroundColor;
+        Boolean HasActiveTabBackgroundColor { get; };
+        Windows.UI.Xaml.Media.Brush ActiveTabBackgroundColorPreviewBrush { get; };
+        String ActiveTabBackgroundColorDisplayText { get; };
+        void ResetActiveTabBackgroundColor();
+
         Boolean InvertedDisableAnimations;
 
         void ShowTitlebarToggled(IInspectable sender, Windows.UI.Xaml.RoutedEventArgs args);

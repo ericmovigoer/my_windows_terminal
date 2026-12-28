@@ -2768,6 +2768,18 @@
           "maximum": 32,
           "type": "number"
         },
+        "activeTabBackgroundColor": {
+          "default": null,
+          "description": "Sets the background color of the active tab while leaving unselected tabs unchanged.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "wordDelimiters": {
           "default": " ./\\()\"'-:,.;<>~!@#$%^&*|+=[]{}~?│",
           "description": "Determines the delimiters used in a double click selection.",

@@ -80,6 +80,9 @@ Author(s):
     X(hstring, SearchWebDefaultQueryUrl, "searchWebDefaultQueryUrl", L"https://www.bing.com/search?q=%22%s%22")                                                                                       \
     X(bool, ShowTabsFullscreen, "showTabsFullscreen", false)
 
+// Intentionally omitted Window settings:
+// * ActiveTabBackgroundColor: is an optional setting, so needs to be declared with INHERITABLE_NULLABLE_SETTING on GlobalAppSettings and delegated from WindowSettings
+
 // MTSM_GLOBAL_SETTINGS is the union of global-only and window settings.
 // GlobalAppSettings uses this to keep all settings on one object (for now).
 #define MTSM_GLOBAL_SETTINGS(X)  \

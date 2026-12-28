@@ -48,6 +48,7 @@ namespace SettingsModelUnitTests
         TEST_METHOD(ValidateExecuteCommandlineWarning);
         TEST_METHOD(TestClampingOfStartupColumnAndViewProperties);
         TEST_METHOD(TestTabTitleFontSizeDefaultAndClamping);
+        TEST_METHOD(TestActiveTabBackgroundColor);
         TEST_METHOD(TestTrailingCommas);
         TEST_METHOD(TestCommandsAndKeybindings);
         TEST_METHOD(TestNestedCommandWithoutName);
@@ -1339,6 +1340,66 @@ namespace SettingsModelUnitTests
             })" };
             const auto settings = createSettings(tooLargeSettings);
             VERIFY_ARE_EQUAL(32.0, settings->WindowSettingsDefaults().TabTitleFontSize());
+        }
+    }
+
+    void DeserializationTests::TestActiveTabBackgroundColor()
+    {
+        {
+            static constexpr std::string_view defaultSettings{ R"({
+                "profiles": [{ "name": "profile0" }]
+            })" };
+            const auto settings = createSettings(defaultSettings);
+            VERIFY_IS_FALSE(settings->WindowSettingsDefaults().HasActiveTabBackgroundColor());
+            VERIFY_IS_NULL(settings->WindowSettingsDefaults().ActiveTabBackgroundColor());
+        }
+        {
+            static constexpr std::string_view fullHexSettings{ R"({
+                "activeTabBackgroundColor": "#1E88E5",
+                "profiles": [{ "name": "profile0" }]
+            })" };
+            const auto settings = createSettings(fullHexSettings);
+            VERIFY_IS_TRUE(settings->WindowSettingsDefaults().HasActiveTabBackgroundColor());
+            const auto color = settings->WindowSettingsDefaults().ActiveTabBackgroundColor();
+            VERIFY_IS_NOT_NULL(color);
+            VERIFY_ARE_EQUAL(0x1E, color.Value().R);
+            VERIFY_ARE_EQUAL(0x88, color.Value().G);
+            VERIFY_ARE_EQUAL(0xE5, color.Value().B);
+            VERIFY_ARE_EQUAL(0xFF, color.Value().A);
+        }
+        {
+            static constexpr std::string_view shortHexSettings{ R"({
+                "activeTabBackgroundColor": "#0F8",
+                "profiles": [{ "name": "profile0" }]
+            })" };
+            const auto settings = createSettings(shortHexSettings);
+            VERIFY_IS_TRUE(settings->WindowSettingsDefaults().HasActiveTabBackgroundColor());
+            const auto color = settings->WindowSettingsDefaults().ActiveTabBackgroundColor();
+            VERIFY_IS_NOT_NULL(color);
+            VERIFY_ARE_EQUAL(0x00, color.Value().R);
+            VERIFY_ARE_EQUAL(0xFF, color.Value().G);
+            VERIFY_ARE_EQUAL(0x88, color.Value().B);
+            VERIFY_ARE_EQUAL(0xFF, color.Value().A);
+        }
+        {
+            static constexpr std::string_view nullSettings{ R"({
+                "activeTabBackgroundColor": null,
+                "profiles": [{ "name": "profile0" }]
+            })" };
+            const auto settings = createSettings(nullSettings);
+            VERIFY_IS_TRUE(settings->WindowSettingsDefaults().HasActiveTabBackgroundColor());
+            VERIFY_IS_NULL(settings->WindowSettingsDefaults().ActiveTabBackgroundColor());
+        }
+        {
+            static constexpr std::string_view clearSettings{ R"({
+                "activeTabBackgroundColor": "#1E88E5",
+                "profiles": [{ "name": "profile0" }]
+            })" };
+            const auto settings = createSettings(clearSettings);
+            VERIFY_IS_TRUE(settings->WindowSettingsDefaults().HasActiveTabBackgroundColor());
+            settings->WindowSettingsDefaults().ClearActiveTabBackgroundColor();
+            VERIFY_IS_FALSE(settings->WindowSettingsDefaults().HasActiveTabBackgroundColor());
+            VERIFY_IS_NULL(settings->WindowSettingsDefaults().ActiveTabBackgroundColor());
         }
     }
 

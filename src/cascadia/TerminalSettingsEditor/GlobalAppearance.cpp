@@ -35,4 +35,62 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
             TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
     }
+
+    void GlobalAppearance::_ActiveTabBackgroundColorFlyout_Opening(const winrt::Windows::Foundation::IInspectable& /*sender*/,
+                                                                   const winrt::Windows::Foundation::IInspectable& /*e*/)
+    {
+        if (!ViewModel())
+        {
+            return;
+        }
+
+        _suppressColorPickerChanged = true;
+        const auto resetSuppress = wil::scope_exit([this]() noexcept {
+            _suppressColorPickerChanged = false;
+        });
+
+        Windows::UI::Color initialColor{};
+        initialColor.A = 0xFF;
+        if (const auto colorRef = ViewModel().ActiveTabBackgroundColor())
+        {
+            const auto color = colorRef.Value();
+            initialColor.R = color.R;
+            initialColor.G = color.G;
+            initialColor.B = color.B;
+        }
+        else
+        {
+            initialColor.R = 0x00;
+            initialColor.G = 0x78;
+            initialColor.B = 0xD4;
+        }
+
+        _activeTabBackgroundColorPicker().Color(initialColor);
+    }
+
+    void GlobalAppearance::_ActiveTabBackgroundColorPicker_ColorChanged(const winrt::Microsoft::UI::Xaml::Controls::ColorPicker& /*sender*/,
+                                                                        const winrt::Microsoft::UI::Xaml::Controls::ColorChangedEventArgs& args)
+    {
+        if (_suppressColorPickerChanged || !ViewModel())
+        {
+            return;
+        }
+
+        const auto color = args.NewColor();
+        winrt::Microsoft::Terminal::Core::Color coreColor{};
+        coreColor.R = color.R;
+        coreColor.G = color.G;
+        coreColor.B = color.B;
+        coreColor.A = 0xFF;
+        ViewModel().ActiveTabBackgroundColor(coreColor);
+    }
+
+    void GlobalAppearance::_ActiveTabBackgroundColorResetButton_Click(const winrt::Windows::Foundation::IInspectable& /*sender*/,
+                                                                      const winrt::Windows::UI::Xaml::RoutedEventArgs& /*e*/)
+    {
+        if (ViewModel())
+        {
+            ViewModel().ResetActiveTabBackgroundColor();
+        }
+    }
 }

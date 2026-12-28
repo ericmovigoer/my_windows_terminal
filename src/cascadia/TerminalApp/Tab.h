@@ -172,6 +172,7 @@ namespace winrt::TerminalApp::implementation
         winrt::Microsoft::Terminal::Settings::Model::IconStyle _lastIconStyle;
         winrt::hstring _lastIconPath{};
         std::optional<winrt::Windows::UI::Color> _runtimeTabColor{};
+        std::optional<winrt::Windows::UI::Color> _activeTabBackgroundColor{};
         winrt::TerminalApp::TabHeaderControl _headerControl{};
         winrt::TerminalApp::TerminalTabStatus _tabStatus{};
 
@@ -221,6 +222,7 @@ namespace winrt::TerminalApp::implementation
 
         void _UpdateHeaderControlMaxWidth(const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
         void _UpdateHeaderControlFontSize(const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
+        void _UpdateActiveTabBackgroundColor(const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
 
         void _CreateContextMenu();
         winrt::hstring _CreateToolTipTitle();
@@ -254,6 +256,7 @@ namespace winrt::TerminalApp::implementation
 
         void _RecalculateAndApplyTabColor();
         void _ApplyTabColorOnUIThread(const winrt::Windows::UI::Color& color);
+        void _ApplyActiveTabBackgroundColorOnUIThread(const winrt::Windows::UI::Color& uiColor);
         void _ClearTabBackgroundColor();
         void _RefreshVisualState();
 

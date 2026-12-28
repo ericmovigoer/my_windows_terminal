@@ -32,6 +32,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         double TabTitleFontSize() const;
         void TabTitleFontSize(double value);
 
+        winrt::Windows::Foundation::IReference<winrt::Microsoft::Terminal::Core::Color> ActiveTabBackgroundColor() const;
+        void ActiveTabBackgroundColor(const winrt::Windows::Foundation::IReference<winrt::Microsoft::Terminal::Core::Color>& value);
+        bool HasActiveTabBackgroundColor() const;
+        winrt::Windows::UI::Xaml::Media::Brush ActiveTabBackgroundColorPreviewBrush() const;
+        winrt::hstring ActiveTabBackgroundColorDisplayText() const;
+        void ResetActiveTabBackgroundColor();
+
         void ShowTitlebarToggled(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& args);
 
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, AlwaysShowTabs);

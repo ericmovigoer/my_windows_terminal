@@ -22,6 +22,7 @@ static constexpr std::string_view KeybindingsKey{ "keybindings" };
 static constexpr std::string_view ActionsKey{ "actions" };
 static constexpr std::string_view ThemeKey{ "theme" };
 static constexpr std::string_view DefaultProfileKey{ "defaultProfile" };
+static constexpr std::string_view ActiveTabBackgroundColorKey{ "activeTabBackgroundColor" };
 static constexpr std::string_view FirstWindowPreferenceKey{ "firstWindowPreference" };
 static constexpr std::string_view LegacyUseTabSwitcherModeKey{ "useTabSwitcher" };
 static constexpr std::string_view LegacyReloadEnvironmentVariablesKey{ "compatibility.reloadEnvironmentVariables" };
@@ -61,6 +62,7 @@ winrt::com_ptr<GlobalAppSettings> GlobalAppSettings::Copy() const
     auto globals{ winrt::make_self<GlobalAppSettings>() };
 
     globals->_UnparsedDefaultProfile = _UnparsedDefaultProfile;
+    globals->_ActiveTabBackgroundColor = _ActiveTabBackgroundColor;
 
     globals->_defaultProfile = _defaultProfile;
     globals->_actionMap = _actionMap->Copy();
@@ -160,6 +162,8 @@ winrt::com_ptr<GlobalAppSettings> GlobalAppSettings::FromJson(const Json::Value&
 void GlobalAppSettings::LayerJson(const Json::Value& json, const OriginTag origin)
 {
     JsonUtils::GetValueForKey(json, DefaultProfileKey, _UnparsedDefaultProfile);
+    JsonUtils::GetValueForKey(json, ActiveTabBackgroundColorKey, _ActiveTabBackgroundColor);
+    _logSettingIfSet(ActiveTabBackgroundColorKey, _ActiveTabBackgroundColor.has_value());
 
     // GH#8076 - when adding enum values to this key, we also changed it from
     // "useTabSwitcher" to "tabSwitcherMode". Continue supporting
@@ -373,6 +377,7 @@ Json::Value GlobalAppSettings::ToJson()
     Json::Value json{ Json::ValueType::objectValue };
 
     JsonUtils::SetValueForKey(json, DefaultProfileKey, _UnparsedDefaultProfile);
+    JsonUtils::SetValueForKey(json, ActiveTabBackgroundColorKey, _ActiveTabBackgroundColor);
 
 #define GLOBAL_SETTINGS_TO_JSON(type, name, jsonKey, ...) \
     JsonUtils::SetValueForKey(json, jsonKey, _##name);
