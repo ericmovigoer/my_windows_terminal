@@ -154,13 +154,6 @@ namespace winrt::TerminalApp::implementation
         // [^1]: microsoft-ui-xaml/blob/92fbfcd55f05c92ac65569f5d284c5b36492091e/dev/TabView/TabView.cpp#L751-L758
         TabViewItem().Content(winrt::WUX::Controls::Border{});
 
-        TabViewItem().DoubleTapped([weakThis = get_weak()](auto&& /*s*/, auto&& /*e*/) {
-            if (auto tab{ weakThis.get() })
-            {
-                tab->ActivateTabRenamer();
-            }
-        });
-
         // BODGY: Work around a fail-fast crash in WinUI 2's TabView. When a
         // game controller (e.g. an XBOX controller's d-pad/stick) moves focus
         // Up or Down between two TabViewItems, MUX's TabView::OnListViewGettingFocus
@@ -1457,12 +1450,6 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
-    void Tab::_RestartActivePaneConnection()
-    {
-        ActionAndArgs restartConnection{ ShortcutAction::RestartConnection, nullptr };
-        _dispatch.DoAction(*this, restartConnection);
-    }
-
     // Method Description:
     // - Mark the given pane as the active pane in this tab. All other panes
     //   will be marked as inactive. We'll also update our own UI state to
@@ -1535,12 +1522,7 @@ namespace winrt::TerminalApp::implementation
         const auto content = _activePane ? _activePane->GetContent() : nullptr;
         const auto isTerm = content && content.try_as<winrt::TerminalApp::TerminalPaneContent>() != nullptr;
         _duplicateTabMenuItem.IsEnabled(isTerm);
-        _exportTabMenuItem.IsEnabled(isTerm);
         _findMenuItem.IsEnabled(isTerm);
-        _restartConnectionMenuItem.IsEnabled(isTerm);
-
-        // Snippets Pane can technically be split
-        _splitTabMenuItem.IsEnabled(isTerm || (content && content.try_as<winrt::TerminalApp::SnippetsPaneContent>() != nullptr));
     }
 
     // Method Description:
@@ -1671,67 +1653,6 @@ namespace winrt::TerminalApp::implementation
         });
     }
 
-    void Tab::_AppendMoveMenuItems(winrt::Windows::UI::Xaml::Controls::MenuFlyout flyout)
-    {
-        auto weakThis{ get_weak() };
-
-        // Move to new window
-        {
-            Controls::FontIcon moveTabToNewWindowTabSymbol;
-            moveTabToNewWindowTabSymbol.FontFamily(Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
-            moveTabToNewWindowTabSymbol.Glyph(L"\xE8A7");
-
-            _moveToNewWindowMenuItem.Click([weakThis](auto&&, auto&&) {
-                if (auto tab{ weakThis.get() })
-                {
-                    MoveTabArgs args{ L"new", MoveTabDirection::Forward };
-                    ActionAndArgs actionAndArgs{ ShortcutAction::MoveTab, args };
-                    tab->_dispatch.DoAction(*tab, actionAndArgs);
-                }
-            });
-            _moveToNewWindowMenuItem.Text(RS_(L"MoveTabToNewWindowText"));
-            _moveToNewWindowMenuItem.Icon(moveTabToNewWindowTabSymbol);
-
-            const auto moveTabToNewWindowToolTip = RS_(L"MoveTabToNewWindowToolTip");
-            WUX::Controls::ToolTipService::SetToolTip(_moveToNewWindowMenuItem, box_value(moveTabToNewWindowToolTip));
-            Automation::AutomationProperties::SetHelpText(_moveToNewWindowMenuItem, moveTabToNewWindowToolTip);
-        }
-
-        // Move left
-        {
-            _moveLeftMenuItem.Click([weakThis](auto&&, auto&&) {
-                if (auto tab{ weakThis.get() })
-                {
-                    MoveTabArgs args{ hstring{}, MoveTabDirection::Backward };
-                    ActionAndArgs actionAndArgs{ ShortcutAction::MoveTab, args };
-                    tab->_dispatch.DoAction(*tab, actionAndArgs);
-                }
-            });
-            _moveLeftMenuItem.Text(RS_(L"TabMoveLeft"));
-        }
-
-        // Move right
-        {
-            _moveRightMenuItem.Click([weakThis](auto&&, auto&&) {
-                if (auto tab{ weakThis.get() })
-                {
-                    MoveTabArgs args{ hstring{}, MoveTabDirection::Forward };
-                    ActionAndArgs actionAndArgs{ ShortcutAction::MoveTab, args };
-                    tab->_dispatch.DoAction(*tab, actionAndArgs);
-                }
-            });
-            _moveRightMenuItem.Text(RS_(L"TabMoveRight"));
-        }
-
-        // Create a sub-menu for our extended move tab items.
-        Controls::MenuFlyoutSubItem moveSubMenu;
-        moveSubMenu.Text(RS_(L"TabMoveSubMenu"));
-        moveSubMenu.Items().Append(_moveToNewWindowMenuItem);
-        moveSubMenu.Items().Append(_moveRightMenuItem);
-        moveSubMenu.Items().Append(_moveLeftMenuItem);
-        flyout.Items().Append(moveSubMenu);
-    }
-
     // Method Description:
     // - Append the close menu items to the context menu flyout
     // Arguments:
@@ -1816,40 +1737,6 @@ namespace winrt::TerminalApp::implementation
     {
         auto weakThis{ get_weak() };
 
-        // "Change tab color..."
-        Controls::MenuFlyoutItem chooseColorMenuItem;
-        {
-            Controls::FontIcon colorPickSymbol;
-            colorPickSymbol.FontFamily(Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
-            colorPickSymbol.Glyph(L"\xE790");
-
-            chooseColorMenuItem.Click({ get_weak(), &Tab::_chooseColorClicked });
-            chooseColorMenuItem.Text(RS_(L"TabColorChoose"));
-            chooseColorMenuItem.Icon(colorPickSymbol);
-
-            const auto chooseColorToolTip = RS_(L"ChooseColorToolTip");
-
-            WUX::Controls::ToolTipService::SetToolTip(chooseColorMenuItem, box_value(chooseColorToolTip));
-            Automation::AutomationProperties::SetHelpText(chooseColorMenuItem, chooseColorToolTip);
-        }
-
-        Controls::MenuFlyoutItem renameTabMenuItem;
-        {
-            // "Rename tab"
-            Controls::FontIcon renameTabSymbol;
-            renameTabSymbol.FontFamily(Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
-            renameTabSymbol.Glyph(L"\xE8AC"); // Rename
-
-            renameTabMenuItem.Click({ get_weak(), &Tab::_renameTabClicked });
-            renameTabMenuItem.Text(RS_(L"RenameTabText"));
-            renameTabMenuItem.Icon(renameTabSymbol);
-
-            const auto renameTabToolTip = RS_(L"RenameTabToolTip");
-
-            WUX::Controls::ToolTipService::SetToolTip(renameTabMenuItem, box_value(renameTabToolTip));
-            Automation::AutomationProperties::SetHelpText(renameTabMenuItem, renameTabToolTip);
-        }
-
         {
             // "Duplicate tab"
             Controls::FontIcon duplicateTabSymbol;
@@ -1867,22 +1754,6 @@ namespace winrt::TerminalApp::implementation
         }
 
         {
-            // "Split tab"
-            Controls::FontIcon splitTabSymbol;
-            splitTabSymbol.FontFamily(Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
-            splitTabSymbol.Glyph(L"\xF246"); // ViewDashboard
-
-            _splitTabMenuItem.Click({ get_weak(), &Tab::_splitTabClicked });
-            _splitTabMenuItem.Text(RS_(L"SplitTabText"));
-            _splitTabMenuItem.Icon(splitTabSymbol);
-
-            const auto splitTabToolTip = RS_(L"SplitTabToolTip");
-
-            WUX::Controls::ToolTipService::SetToolTip(_splitTabMenuItem, box_value(splitTabToolTip));
-            Automation::AutomationProperties::SetHelpText(_splitTabMenuItem, splitTabToolTip);
-        }
-
-        {
             // "Close pane"
             _closePaneMenuItem.Click({ get_weak(), &Tab::_closePaneClicked });
             _closePaneMenuItem.Text(RS_(L"ClosePaneText"));
@@ -1891,22 +1762,6 @@ namespace winrt::TerminalApp::implementation
 
             WUX::Controls::ToolTipService::SetToolTip(_closePaneMenuItem, box_value(closePaneToolTip));
             Automation::AutomationProperties::SetHelpText(_closePaneMenuItem, closePaneToolTip);
-        }
-
-        {
-            // "Export tab"
-            Controls::FontIcon exportTabSymbol;
-            exportTabSymbol.FontFamily(Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
-            exportTabSymbol.Glyph(L"\xE74E"); // Save
-
-            _exportTabMenuItem.Click({ get_weak(), &Tab::_exportTextClicked });
-            _exportTabMenuItem.Text(RS_(L"ExportTabText"));
-            _exportTabMenuItem.Icon(exportTabSymbol);
-
-            const auto exportTabToolTip = RS_(L"ExportTabToolTip");
-
-            WUX::Controls::ToolTipService::SetToolTip(_exportTabMenuItem, box_value(exportTabToolTip));
-            Automation::AutomationProperties::SetHelpText(_exportTabMenuItem, exportTabToolTip);
         }
 
         {
@@ -1925,38 +1780,11 @@ namespace winrt::TerminalApp::implementation
             Automation::AutomationProperties::SetHelpText(_findMenuItem, findToolTip);
         }
 
-        {
-            // "Restart session"
-            Controls::FontIcon restartConnectionSymbol;
-            restartConnectionSymbol.FontFamily(Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
-            restartConnectionSymbol.Glyph(L"\xE72C");
-
-            _restartConnectionMenuItem.Click([weakThis](auto&&, auto&&) {
-                if (auto tab{ weakThis.get() })
-                {
-                    tab->_RestartActivePaneConnection();
-                }
-            });
-            _restartConnectionMenuItem.Text(RS_(L"RestartConnectionText"));
-            _restartConnectionMenuItem.Icon(restartConnectionSymbol);
-
-            const auto restartConnectionToolTip = RS_(L"RestartConnectionToolTip");
-
-            WUX::Controls::ToolTipService::SetToolTip(_restartConnectionMenuItem, box_value(restartConnectionToolTip));
-            Automation::AutomationProperties::SetHelpText(_restartConnectionMenuItem, restartConnectionToolTip);
-        }
-
         // Build the menu
         Controls::MenuFlyout contextMenuFlyout;
         Controls::MenuFlyoutSeparator menuSeparator;
-        contextMenuFlyout.Items().Append(chooseColorMenuItem);
-        contextMenuFlyout.Items().Append(renameTabMenuItem);
         contextMenuFlyout.Items().Append(_duplicateTabMenuItem);
-        contextMenuFlyout.Items().Append(_splitTabMenuItem);
-        _AppendMoveMenuItems(contextMenuFlyout);
-        contextMenuFlyout.Items().Append(_exportTabMenuItem);
         contextMenuFlyout.Items().Append(_findMenuItem);
-        contextMenuFlyout.Items().Append(_restartConnectionMenuItem);
         contextMenuFlyout.Items().Append(menuSeparator);
 
         auto closeSubMenu = _AppendCloseMenuItems(contextMenuFlyout);
@@ -2001,12 +1829,6 @@ namespace winrt::TerminalApp::implementation
 
         // enabled if there are other tabs on the right
         _closeTabsAfterMenuItem.IsEnabled(tabIndex < numOfTabs - 1);
-
-        // enabled if not left-most tab
-        _moveLeftMenuItem.IsEnabled(tabIndex > 0);
-
-        // enabled if not last tab
-        _moveRightMenuItem.IsEnabled(tabIndex < numOfTabs - 1);
     }
 
     void Tab::UpdateTabViewIndex(const uint32_t idx, const uint32_t numTabs)
@@ -2494,12 +2316,9 @@ namespace winrt::TerminalApp::implementation
         constexpr auto lightnessThreshold = 0.6f;
         const til::color color{ uiColor };
         Media::SolidColorBrush selectedTabBrush{};
-        Media::SolidColorBrush deselectedTabBrush{};
         Media::SolidColorBrush fontBrush{};
         Media::SolidColorBrush selectedFontBrush{};
-        Media::SolidColorBrush deselectedFontBrush{};
         Media::SolidColorBrush secondaryFontBrush{};
-        Media::SolidColorBrush hoverTabBrush{};
         Media::SolidColorBrush subtleFillColorSecondaryBrush;
         Media::SolidColorBrush subtleFillColorTertiaryBrush;
 
@@ -2548,58 +2367,6 @@ namespace winrt::TerminalApp::implementation
 
         selectedTabBrush.Color(color);
 
-        // Start with the current tab color, set to Opacity=.3
-        auto deselectedTabColor = color.with_alpha(77); // 255 * .3 = 77
-
-        // If we DON'T have a color set from the color picker, or the profile's
-        // tabColor, but if we have an unfocused color in the theme, use the
-        // unfocused theme color here instead.
-        if (!GetTabColor().has_value() &&
-            _unfocusedThemeColor != nullptr)
-        {
-            // Safely get the active control's brush.
-            const Media::Brush terminalBrush{ _BackgroundBrush() };
-
-            // Get the color of the brush.
-            if (const auto themeBrush{ _unfocusedThemeColor.Evaluate(Application::Current().Resources(), terminalBrush, false) })
-            {
-                // We did figure out the brush. Get the color out of it. If it
-                // was "accent" or "terminalBackground", then we're gonna set
-                // the alpha to .3 manually here.
-                // (ThemeColor::UnfocusedTabOpacity will do this for us). If the
-                // user sets both unfocused and focused tab.background to
-                // terminalBackground, this will allow for some differentiation
-                // (and is generally just sensible).
-                deselectedTabColor = til::color{ ThemeColor::ColorFromBrush(themeBrush) }.with_alpha(_unfocusedThemeColor.UnfocusedTabOpacity());
-            }
-        }
-
-        // currently if a tab has a custom color, a deselected state is
-        // signified by using the same color with a bit of transparency
-        deselectedTabBrush.Color(deselectedTabColor.with_alpha(255));
-        deselectedTabBrush.Opacity(deselectedTabColor.a / 255.f);
-
-        hoverTabBrush.Color(color);
-        hoverTabBrush.Opacity(0.6);
-
-        // Account for the color of the tab row when setting the color of text
-        // on inactive tabs. Consider:
-        // * black active tabs
-        // * on a white tab row
-        // * with a transparent inactive tab color
-        //
-        // We don't want that to result in white text on a white tab row for
-        // inactive tabs.
-        const auto deselectedActualColor = deselectedTabColor.layer_over(_tabRowColor);
-        if (ColorFix::GetLightness(deselectedActualColor) >= lightnessThreshold)
-        {
-            deselectedFontBrush.Color(winrt::Windows::UI::Colors::Black());
-        }
-        else
-        {
-            deselectedFontBrush.Color(winrt::Windows::UI::Colors::White());
-        }
-
         // Add the empty theme dictionaries
         const auto& tabItemThemeResources{ TabViewItem().Resources().ThemeDictionaries() };
         ResourceDictionary lightThemeDictionary;
@@ -2609,58 +2376,84 @@ namespace winrt::TerminalApp::implementation
         tabItemThemeResources.Insert(winrt::box_value(L"Dark"), darkThemeDictionary);
         tabItemThemeResources.Insert(winrt::box_value(L"HighContrast"), highContrastThemeDictionary);
 
-        // Apply the color to the tab
-        TabViewItem().Background(deselectedTabBrush);
+        // Keep unselected tabs at the default neutral gray (Transparent over TabViewBackground)
+        // instead of tinting them with the active tab color. Only apply an explicit non-transparent
+        // theme unfocusedBackground when no per-tab color is set.
+        Media::SolidColorBrush deselectedFontBrush{ nullptr };
+        if (!GetTabColor().has_value() && _unfocusedThemeColor != nullptr)
+        {
+            const Media::Brush terminalBrush{ _BackgroundBrush() };
+            if (const auto themeBrush{ _unfocusedThemeColor.Evaluate(Application::Current().Resources(), terminalBrush, false) })
+            {
+                const auto deselectedTabColor = til::color{ ThemeColor::ColorFromBrush(themeBrush) }.with_alpha(_unfocusedThemeColor.UnfocusedTabOpacity());
+                if (deselectedTabColor.a > 0)
+                {
+                    Media::SolidColorBrush deselectedTabBrush{};
+                    deselectedTabBrush.Color(deselectedTabColor.with_alpha(255));
+                    deselectedTabBrush.Opacity(deselectedTabColor.a / 255.f);
+                    TabViewItem().Background(deselectedTabBrush);
 
-        // Now actually set the resources we want in them.
-        // Before, we used to put these on the ResourceDictionary directly.
-        // However, HighContrast mode may require some adjustments. So let's just add
-        //   all three so we can make those adjustments on the HighContrast version.
+                    const auto deselectedActualColor = deselectedTabColor.layer_over(_tabRowColor);
+                    deselectedFontBrush = Media::SolidColorBrush{
+                        ColorFix::GetLightness(deselectedActualColor) >= lightnessThreshold ?
+                            winrt::Windows::UI::Colors::Black() :
+                            winrt::Windows::UI::Colors::White()
+                    };
+                }
+                else
+                {
+                    TabViewItem().Background(WUX::Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
+                }
+            }
+            else
+            {
+                TabViewItem().Background(WUX::Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
+            }
+        }
+        else
+        {
+            TabViewItem().Background(WUX::Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
+        }
+
+        const bool isSelected = TabViewItem().IsSelected();
         for (const auto& [k, v] : tabItemThemeResources)
         {
             const bool isHighContrast = winrt::unbox_value<hstring>(k) == L"HighContrast";
             const auto& currentDictionary = v.as<ResourceDictionary>();
 
-            // TabViewItem.Background
+            if (deselectedFontBrush)
+            {
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderForeground"), deselectedFontBrush);
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonForeground"), deselectedFontBrush);
+            }
+
+            // Selected tab resources only; leave unselected background, foreground, hover, and pressed styles at defaults.
             currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderBackground"), selectedTabBrush);
             currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderBackgroundSelected"), selectedTabBrush);
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderBackgroundPointerOver"), isHighContrast ? fontBrush : hoverTabBrush);
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderBackgroundPressed"), selectedTabBrush);
-
-            // TabViewItem.Foreground (aka text)
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderForeground"), deselectedFontBrush);
             currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderForegroundSelected"), selectedFontBrush);
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderForegroundPointerOver"), isHighContrast ? selectedTabBrush : fontBrush);
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderForegroundPressed"), fontBrush);
-
-            // TabViewItem.CloseButton.Foreground (aka X)
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonForeground"), deselectedFontBrush);
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonForegroundPressed"), isHighContrast ? deselectedFontBrush : secondaryFontBrush);
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonForegroundPointerOver"), isHighContrast ? deselectedFontBrush : fontBrush);
-
-            // TabViewItem.CloseButton.Foreground _when_ interacting with the tab
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderPressedCloseButtonForeground"), fontBrush);
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderPointerOverCloseButtonForeground"), isHighContrast ? selectedTabBrush : fontBrush);
+            currentDictionary.Insert(winrt::box_value(L"TabViewItemIconForegroundSelected"), fontBrush);
             currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderSelectedCloseButtonForeground"), fontBrush);
-
-            // TabViewItem.CloseButton.Background (aka X button)
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBackgroundPressed"), isHighContrast ? selectedTabBrush : subtleFillColorTertiaryBrush);
-            currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBackgroundPointerOver"), isHighContrast ? selectedTabBrush : subtleFillColorSecondaryBrush);
-
-            // A few miscellaneous resources that WinUI said may be removed in the future
             currentDictionary.Insert(winrt::box_value(L"TabViewButtonForegroundActiveTab"), fontBrush);
-            currentDictionary.Insert(winrt::box_value(L"TabViewButtonForegroundPressed"), fontBrush);
-            currentDictionary.Insert(winrt::box_value(L"TabViewButtonForegroundPointerOver"), fontBrush);
 
-            // Add a few extra ones for high contrast mode
-            // BODGY: contrary to the docs, Insert() seems to throw if the value already exists
-            //   Make sure you don't touch any that already exist here!
             if (isHighContrast)
             {
-                // TabViewItem.CloseButton.Border: in HC mode, the border makes the button more clearly visible
-                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBorderBrushPressed"), fontBrush);
-                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBorderBrushPointerOver"), fontBrush);
                 currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBorderBrushSelected"), fontBrush);
+            }
+
+            // WinUI 2.8 shares close button PointerOver/Pressed resources between selected and unselected tabs.
+            // Only apply them while selected so unselected tabs keep their original theme contrast.
+            if (isSelected)
+            {
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonForegroundPointerOver"), fontBrush);
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonForegroundPressed"), isHighContrast ? fontBrush : secondaryFontBrush);
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBackgroundPointerOver"), isHighContrast ? selectedTabBrush : subtleFillColorSecondaryBrush);
+                currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBackgroundPressed"), isHighContrast ? selectedTabBrush : subtleFillColorTertiaryBrush);
+
+                if (isHighContrast)
+                {
+                    currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBorderBrushPointerOver"), fontBrush);
+                    currentDictionary.Insert(winrt::box_value(L"TabViewItemHeaderCloseButtonBorderBrushPressed"), fontBrush);
+                }
             }
         }
 
@@ -2737,17 +2530,24 @@ namespace winrt::TerminalApp::implementation
             if (const auto themeBrush{ _unfocusedThemeColor.Evaluate(Application::Current().Resources(), terminalBrush, false) })
             {
                 const auto deselectedTabColor = til::color{ ThemeColor::ColorFromBrush(themeBrush) }.with_alpha(_unfocusedThemeColor.UnfocusedTabOpacity());
-                Media::SolidColorBrush deselectedTabBrush{};
-                deselectedTabBrush.Color(deselectedTabColor.with_alpha(255));
-                deselectedTabBrush.Opacity(deselectedTabColor.a / 255.f);
-                TabViewItem().Background(deselectedTabBrush);
+                if (deselectedTabColor.a > 0)
+                {
+                    Media::SolidColorBrush deselectedTabBrush{};
+                    deselectedTabBrush.Color(deselectedTabColor.with_alpha(255));
+                    deselectedTabBrush.Opacity(deselectedTabColor.a / 255.f);
+                    TabViewItem().Background(deselectedTabBrush);
 
-                const auto deselectedActualColor = deselectedTabColor.layer_over(_tabRowColor);
-                deselectedFontBrush = Media::SolidColorBrush{
-                    ColorFix::GetLightness(deselectedActualColor) >= lightnessThreshold ?
-                        winrt::Windows::UI::Colors::Black() :
-                        winrt::Windows::UI::Colors::White()
-                };
+                    const auto deselectedActualColor = deselectedTabColor.layer_over(_tabRowColor);
+                    deselectedFontBrush = Media::SolidColorBrush{
+                        ColorFix::GetLightness(deselectedActualColor) >= lightnessThreshold ?
+                            winrt::Windows::UI::Colors::Black() :
+                            winrt::Windows::UI::Colors::White()
+                    };
+                }
+                else
+                {
+                    TabViewItem().Background(WUX::Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
+                }
             }
             else
             {
@@ -2970,39 +2770,16 @@ namespace winrt::TerminalApp::implementation
         return _focusState != FocusState::Unfocused;
     }
 
-    void Tab::_chooseColorClicked(const winrt::Windows::Foundation::IInspectable& /* sender */,
-                                  const winrt::Windows::UI::Xaml::RoutedEventArgs& /* args */)
-    {
-        _dispatch.DoAction(*this, { ShortcutAction::OpenTabColorPicker, nullptr });
-    }
-    void Tab::_renameTabClicked(const winrt::Windows::Foundation::IInspectable& /* sender */,
-                                const winrt::Windows::UI::Xaml::RoutedEventArgs& /* args */)
-    {
-        ActivateTabRenamer();
-    }
     void Tab::_duplicateTabClicked(const winrt::Windows::Foundation::IInspectable& /* sender */,
                                    const winrt::Windows::UI::Xaml::RoutedEventArgs& /* args */)
     {
         ActionAndArgs actionAndArgs{ ShortcutAction::DuplicateTab, nullptr };
         _dispatch.DoAction(*this, actionAndArgs);
     }
-    void Tab::_splitTabClicked(const winrt::Windows::Foundation::IInspectable& /* sender */,
-                               const winrt::Windows::UI::Xaml::RoutedEventArgs& /* args */)
-    {
-        ActionAndArgs actionAndArgs{ ShortcutAction::SplitPane, SplitPaneArgs{ SplitType::Duplicate } };
-        _dispatch.DoAction(*this, actionAndArgs);
-    }
     void Tab::_closePaneClicked(const winrt::Windows::Foundation::IInspectable& /* sender */,
                                 const winrt::Windows::UI::Xaml::RoutedEventArgs& /* args */)
     {
         ClosePane();
-    }
-    void Tab::_exportTextClicked(const winrt::Windows::Foundation::IInspectable& /* sender */,
-                                 const winrt::Windows::UI::Xaml::RoutedEventArgs& /* args */)
-    {
-        ActionAndArgs actionAndArgs{};
-        actionAndArgs.Action(ShortcutAction::ExportBuffer);
-        _dispatch.DoAction(*this, actionAndArgs);
     }
     void Tab::_findClicked(const winrt::Windows::Foundation::IInspectable& /* sender */,
                            const winrt::Windows::UI::Xaml::RoutedEventArgs& /* args */)
